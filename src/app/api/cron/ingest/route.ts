@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ingestAll } from "@/lib/ingest/run";
+import { sendDailyBriefings } from "@/lib/telegram";
 
 export const maxDuration = 60;
 
@@ -10,8 +11,13 @@ export async function GET(request: NextRequest) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const results = await ingestAll(createAdminClient());
+  const db = createAdminClient();
+  const results = await ingestAll(db);
+  // O cron extra do Render usa ?skip=telegram para coletar sem reenviar o briefing.
+  const skipTelegram = request.nextUrl.searchParams.get("skip") === "telegram";
+  const telegram = skipTelegram ? { skipped: true as const } : await sendDailyBriefings(db);
   return NextResponse.json({
+    telegram,
     sources: results.length,
     ok: results.filter((r) => r.ok).length,
     failed: results.filter((r) => !r.ok),
