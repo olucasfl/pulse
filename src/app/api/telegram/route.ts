@@ -15,9 +15,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const update = (await request.json().catch(() => ({}))) as Update;
-  const db = createAdminClient();
-
   try {
+    const db = createAdminClient();
     if (update.callback_query?.data) {
       const cq = update.callback_query;
       const chatId = cq.message?.chat.id;
