@@ -21,7 +21,8 @@ const brief = (e: FeedEntry) => ({
   resumo: e.summary, link: e.url, salvo: e.saved, avaliacao: e.liked, progresso: e.progressPct,
 });
 
-export function makeBackend(db: SupabaseClient, userId: string): Backend {
+export function makeBackend(db: SupabaseClient, userId: string, scope: "read" | "write" = "read"): Backend {
+  const canWrite = scope === "write";
   const find = async (id: string) => {
     const [feed, lib] = await Promise.all([getRankedFeed(db, userId), getLibrary(db, userId)]);
     const all = [...feed, ...lib.saved, ...lib.history];
@@ -31,8 +32,11 @@ export function makeBackend(db: SupabaseClient, userId: string): Backend {
     db.from("interactions").upsert({ user_id: userId, item_id: itemId, updated_at: new Date().toISOString(), ...patch }, { onConflict: "user_id,item_id" });
 
   return {
-    tools: TOOLS,
+    // Token só de leitura nem vê as ferramentas que alteram dados.
+    tools: canWrite ? TOOLS : TOOLS.filter((x) => x.annotations.readOnlyHint),
     async call(name, args) {
+      if (!canWrite && TOOLS.find((x) => x.name === name)?.annotations.readOnlyHint === false)
+        throw new Error("Este acesso é só de leitura. Gere outro com permissão de escrita em Conta.");
       switch (name) {
         case "get_briefing":
           return JSON.stringify((await getBriefing(db, userId)).briefing.map(brief), null, 1);

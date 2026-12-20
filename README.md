@@ -14,7 +14,8 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 - **Trilhas**: sequências de estudo montadas com os itens salvos, com progresso.
 - **Modo avião** (PWA instalável + service worker): "Preparar para voo" guarda páginas e os podcasts salvos que a fonte deixa baixar.
 - **Telegram**: link de um toque vincula a conta; briefing diário com botões 👍/👎/salvar; `/briefing`, `/parar`, `/retomar`.
-- **Assistentes de IA (MCP)**: servidor em `/api/mcp` com acesso por código pessoal (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar.
+- **Assistentes de IA (MCP)**: servidor em `/api/mcp` com acesso por código pessoal (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar. Cada código tem permissão **só leitura** (padrão) ou **ler e salvar/avaliar**, e há limite de chamadas por minuto.
+- **Widget**: `GET /api/widget?token=…` devolve o briefing do dia em JSON para Scriptable (iOS) ou KWGT (Android). Só aceita código de leitura, porque o endereço acaba em log e print.
 
 ## Stack
 

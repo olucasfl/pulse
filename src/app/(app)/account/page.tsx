@@ -13,7 +13,7 @@ export default async function AccountPage() {
   const user = auth.user!;
   const [{ data: link }, { data: tokens }] = await Promise.all([
     db.from("telegram_links").select("link_code, chat_id, daily").eq("user_id", user.id).maybeSingle(),
-    db.from("api_tokens").select("id, name, created_at, last_used_at").order("created_at", { ascending: false }),
+    db.from("api_tokens").select("id, name, scope, created_at, last_used_at").order("created_at", { ascending: false }),
   ]);
 
   const h = await headers();
@@ -67,7 +67,7 @@ export default async function AccountPage() {
               <li key={t.id as string} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{t.name as string}</p>
-                  <p className="text-xs text-mu">{t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
+                  <p className="text-xs text-mu">{t.scope === "write" ? "ler e salvar/avaliar" : "só leitura"} · {t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
                 </div>
                 <form action={revokeApiToken.bind(null, t.id as string)}><button className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
               </li>

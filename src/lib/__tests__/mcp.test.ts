@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleRpc, type Backend } from "../mcp/protocol";
-import { TOOLS } from "../mcp/tools";
+import { TOOLS, makeBackend } from "../mcp/tools";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateToken, hashToken } from "../tokens";
 
 const backend = (call = vi.fn(async () => "oi")): Backend => ({ tools: TOOLS, call });
@@ -59,5 +60,14 @@ describe("tokens", () => {
     expect(hashToken(a)).toBe(hashToken(a));
     expect(hashToken(a)).toHaveLength(64);
     expect(hashToken(a)).not.toContain(a.slice(6, 20));
+  });
+
+  it("token só de leitura não vê nem executa ferramentas que alteram dados", async () => {
+    const b = makeBackend({} as SupabaseClient, "u1", "read");
+    expect(b.tools.every((x) => x.annotations.readOnlyHint)).toBe(true);
+    expect(b.tools.map((x) => x.name)).not.toContain("rate_item");
+    await expect(b.call("rate_item", { id: "x", value: 1 })).rejects.toThrow(/só de leitura/);
+    await expect(b.call("save_item", { id: "x", saved: true })).rejects.toThrow(/só de leitura/);
+    expect(makeBackend({} as SupabaseClient, "u1", "write").tools.map((x) => x.name)).toContain("rate_item");
   });
 });

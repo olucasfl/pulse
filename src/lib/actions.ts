@@ -163,7 +163,7 @@ export async function createApiToken(_: { token?: string; error?: string } | nul
   const { db, user } = await requireUser();
   const name = text(fd, "name").slice(0, 60) || "Meu assistente";
   const token = generateToken();
-  const { error } = await db.from("api_tokens").insert({ user_id: user.id, name, token_hash: hashToken(token) });
+  const { error } = await db.from("api_tokens").insert({ user_id: user.id, name, scope: text(fd, "scope") === "write" ? "write" : "read", token_hash: hashToken(token) });
   if (error) return { error: "Não foi possível criar o acesso." };
   revalidatePath("/account");
   return { token };

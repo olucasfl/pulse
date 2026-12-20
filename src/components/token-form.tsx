@@ -10,8 +10,12 @@ export function TokenForm({ serverUrl }: { serverUrl: string }) {
     : null;
   return (
     <div className="grid gap-3">
-      <form action={action} className="flex gap-2">
+      <form action={action} className="flex flex-wrap gap-2">
         <input name="name" placeholder="Nome (ex.: Cursor, Claude Code)" maxLength={60} className="min-h-11 min-w-0 flex-1 rounded-xl border border-ln bg-sf px-4 placeholder:text-mu" />
+        <select name="scope" aria-label="Permissão" className="min-h-11 rounded-xl border border-ln bg-bg2 px-3">
+          <option value="read">Só ler</option>
+          <option value="write">Ler e salvar/avaliar</option>
+        </select>
         <button disabled={pending} className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg disabled:opacity-60">Gerar acesso</button>
       </form>
       {state?.error && <p role="alert" className="text-sm text-amber-300">{state.error}</p>}

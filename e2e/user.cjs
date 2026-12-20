@@ -108,6 +108,12 @@ const step = async (name, fn) => {
     if (!init.result) throw new Error("initialize: " + JSON.stringify(init));
     const tools = await call("tools/list", {});
     if (!tools.result?.tools?.length) throw new Error("sem tools");
+    const w = await ctx.request.get(APP + "/api/widget?token=" + m[0]);
+    if (!w.ok() || !(await w.json()).items.length) throw new Error("widget vazio: " + w.status());
+    const bad = await ctx.request.get(APP + "/api/widget?token=pulse_invalido");
+    if (bad.status() !== 401) throw new Error("widget aceitou token inválido");
+    const names = tools.result.tools.map((x) => x.name);
+    if (names.includes("rate_item")) throw new Error("token de leitura enxerga rate_item");
     const feed = await call("tools/call", { name: "get_feed", arguments: { limit: 3 } });
     if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
   });
