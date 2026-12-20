@@ -1,4 +1,4 @@
-import { createClient } from "./supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { affinityFromStates, pickBriefing, rank, type ItemState } from "./rank";
 import type { FeedEntry } from "./types";
 
@@ -41,8 +41,7 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
 
 const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title)";
 
-async function loadStates(userId: string): Promise<Map<string, ItemState>> {
-  const db = await createClient();
+async function loadStates(db: SupabaseClient, userId: string): Promise<Map<string, ItemState>> {
   const { data } = await db.from("interactions").select("item_id, liked, saved, progress_pct").eq("user_id", userId);
   return new Map(
     (data ?? []).map((r) => [r.item_id as string, { liked: r.liked as -1 | 0 | 1, saved: r.saved as boolean, progressPct: r.progress_pct as number }]),
@@ -50,8 +49,7 @@ async function loadStates(userId: string): Promise<Map<string, ItemState>> {
 }
 
 /** Itens das fontes que o usuário assina, ordenados pelo ranking dele. */
-export async function getRankedFeed(userId: string): Promise<FeedEntry[]> {
-  const db = await createClient();
+export async function getRankedFeed(db: SupabaseClient, userId: string): Promise<FeedEntry[]> {
   const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", userId);
   const sourceIds = (subs ?? []).map((s) => s.source_id as string);
   if (sourceIds.length === 0) return [];
@@ -66,7 +64,7 @@ export async function getRankedFeed(userId: string): Promise<FeedEntry[]> {
     .limit(300)
     .overrideTypes<Row[], { merge: false }>();
 
-  const states = await loadStates(userId);
+  const states = await loadStates(db, userId);
   const rows = data ?? [];
   const ranked = rank(
     rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at })),
@@ -80,13 +78,12 @@ export async function getRankedFeed(userId: string): Promise<FeedEntry[]> {
   return ranked.map((r) => toEntry(r, states.get(r.id)));
 }
 
-export async function getBriefing(userId: string) {
-  const feed = await getRankedFeed(userId);
+export async function getBriefing(db: SupabaseClient, userId: string) {
+  const feed = await getRankedFeed(db, userId);
   return { briefing: pickBriefing(feed), feed };
 }
 
-export async function getLibrary(userId: string): Promise<{ saved: FeedEntry[]; history: FeedEntry[] }> {
-  const db = await createClient();
+export async function getLibrary(db: SupabaseClient, userId: string): Promise<{ saved: FeedEntry[]; history: FeedEntry[] }> {
   const { data } = await db
     .from("interactions")
     .select("saved, liked, progress_pct, opened_at, items(" + COLUMNS + ")")
@@ -103,8 +100,7 @@ export async function getLibrary(userId: string): Promise<{ saved: FeedEntry[]; 
   };
 }
 
-export async function getSources(userId: string) {
-  const db = await createClient();
+export async function getSources(db: SupabaseClient, userId: string) {
   const { data: all } = await db.from("sources").select("id, kind, title, feed_url, category, is_default, last_error, last_fetched_at").order("title");
   const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", userId);
   const mine = new Set((subs ?? []).map((s) => s.source_id as string));
