@@ -1,6 +1,8 @@
+import { RefreshButton } from "@/components/refresh-button";
 import { AddSourceForm } from "@/components/add-source-form";
 import { setSubscribed } from "@/lib/actions";
 import { getSources } from "@/lib/data";
+import { isLocalMode } from "@/lib/local/mode";
 import { createClient } from "@/lib/supabase/server";
 
 const KIND = { news: "Notícias", video: "YouTube", podcast: "Podcast" } as const;
@@ -14,6 +16,7 @@ export default async function SourcesPage() {
     <main className="mx-auto max-w-3xl">
       <h1 className="pt-6 text-3xl font-bold tracking-tight">Fontes</h1>
       <p className="mt-1 text-mu">De onde vêm seus vídeos, podcasts e notícias. Tudo público; você não precisa conectar nenhuma conta.</p>
+      {isLocalMode() && <div className="mt-4"><RefreshButton /></div>}
       <section className="mt-6 rounded-2xl border border-ln bg-sf p-4">
         <AddSourceForm />
       </section>

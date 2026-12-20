@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
 import { resolveSource } from "./ingest/resolve";
-import { ingestSource } from "./ingest/run";
+import { ingestAll, ingestSource } from "./ingest/run";
+import { isLocalMode } from "./local/mode";
 import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
 
@@ -193,4 +194,17 @@ export async function unlinkTelegram() {
   const { db, user } = await requireUser();
   await db.from("telegram_links").delete().eq("user_id", user.id);
   revalidatePath("/account");
+}
+
+// ---------- Modo local ----------
+
+/** Busca as fontes agora. No Supabase isso é feito pelo cron; localmente não há cron. */
+export async function refreshNow(): Promise<string> {
+  await requireUser();
+  if (!isLocalMode()) return "A coleta roda automaticamente todo dia.";
+  const results = await ingestAll(createAdminClient());
+  const ok = results.filter((r) => r.ok).length;
+  const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
+  revalidatePath("/", "layout");
+  return `${ok} de ${results.length} fontes atualizadas, ${items} itens.`;
 }

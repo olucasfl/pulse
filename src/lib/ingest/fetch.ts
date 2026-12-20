@@ -12,6 +12,8 @@ export async function fetchText(url: string, timeoutMs = 10_000): Promise<string
 
 /** Bloqueia endereços internos (SSRF) em URLs digitadas pelo usuário. */
 export function assertPublicHttpUrl(raw: string): URL {
+  // No modo local o servidor roda no seu computador: endereços da rede local são seus, não um risco.
+  const allowPrivate = !process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.PULSE_ALLOW_PRIVATE_URLS === "1";
   let u: URL;
   try {
     u = new URL(raw);
@@ -31,6 +33,6 @@ export function assertPublicHttpUrl(raw: string): URL {
     h === "[::1]" ||
     h.startsWith("[fc") ||
     h.startsWith("[fd");
-  if (internal) throw new Error("Endereço não permitido");
+  if (internal && !allowPrivate) throw new Error("Endereço não permitido");
   return u;
 }

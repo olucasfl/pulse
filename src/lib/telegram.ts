@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getBriefing } from "./data";
 import type { FeedEntry } from "./types";
 
-const API = "https://api.telegram.org";
+const API = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
 
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

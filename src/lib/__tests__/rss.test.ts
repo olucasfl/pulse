@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseDuration, parseFeed, stripHtml } from "../ingest/rss";
 import { assertPublicHttpUrl } from "../ingest/fetch";
 import { toRows } from "../ingest/run";
@@ -69,6 +69,9 @@ describe("helpers", () => {
 });
 
 describe("assertPublicHttpUrl", () => {
+  // Sem Supabase configurado o app roda em modo local e libera endereços internos; aqui testamos o modo de produção.
+  beforeAll(() => { vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://x.supabase.co"); vi.stubEnv("PULSE_ALLOW_PRIVATE_URLS", ""); });
+  afterAll(() => vi.unstubAllEnvs());
   it.each(["http://localhost/x", "http://127.0.0.1/", "http://192.168.0.5/", "http://10.0.0.1/", "http://169.254.169.254/", "ftp://exemplo.com/", "nao-e-url"])(
     "bloqueia %s",
     (u) => expect(() => assertPublicHttpUrl(u)).toThrow(),
