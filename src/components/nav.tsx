@@ -1,0 +1,56 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut } from "@/lib/actions";
+
+const ITEMS = [
+  { href: "/", label: "Início", d: "M4 11l8-7 8 7v9h-5v-6H9v6H4z" },
+  { href: "/feed", label: "Feed", d: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/library", label: "Biblioteca", d: "M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" },
+  { href: "/sources", label: "Fontes", d: "M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14M6 19h.01" },
+];
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function Nav({ name }: { name: string }) {
+  const path = usePathname();
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  return (
+    <>
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-ln bg-bg/60 p-4 backdrop-blur md:flex">
+        <div className="flex items-center gap-2.5 px-3 pb-5 pt-1">
+          <span className="size-6 rounded-lg bg-gradient-to-br from-ac to-ac2" />
+          <span className="text-lg font-bold tracking-tight">Pulse</span>
+        </div>
+        {ITEMS.map((i) => (
+          <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-xl px-3 ${active(i.href) ? "bg-sf2 font-semibold text-tx" : "text-mu hover:bg-sf"}`}>
+            <Icon d={i.d} />
+            {i.label}
+          </Link>
+        ))}
+        <div className="mt-auto border-t border-ln pt-3">
+          <p className="truncate px-3 pb-2 text-sm text-mu">{name}</p>
+          <form action={signOut}>
+            <button className="min-h-11 w-full rounded-xl px-3 text-left text-mu hover:bg-sf">Sair</button>
+          </form>
+        </div>
+      </aside>
+      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-ln bg-bg/85 pb-2 backdrop-blur md:hidden">
+        {ITEMS.map((i) => (
+          <Link key={i.href} href={i.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active(i.href) ? "font-semibold text-tx" : "text-mu"}`}>
+            <Icon d={i.d} />
+            {i.label}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}

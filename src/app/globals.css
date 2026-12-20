@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #07080d;
+  --bg2: #10121b;
+  --sf: rgba(255, 255, 255, 0.045);
+  --sf2: rgba(255, 255, 255, 0.09);
+  --ln: rgba(255, 255, 255, 0.1);
+  --tx: #eef0f6;
+  --mu: #9ca2b8;
+  --ac: #8b7cff;
+  --ac2: #38d6f2;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-bg2: var(--bg2);
+  --color-sf: var(--sf);
+  --color-sf2: var(--sf2);
+  --color-ln: var(--ln);
+  --color-tx: var(--tx);
+  --color-mu: var(--mu);
+  --color-ac: var(--ac);
+  --color-ac2: var(--ac2);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background: radial-gradient(60% 40% at 85% -8%, rgba(139, 124, 255, 0.2), transparent 70%), radial-gradient(45% 30% at 0% 8%, rgba(56, 214, 242, 0.1), transparent 70%), var(--bg);
+  background-attachment: fixed;
+  color: var(--tx);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+button, a { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ac2); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

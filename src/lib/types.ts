@@ -1,0 +1,19 @@
+import type { ItemKind } from "./ingest/types";
+
+export interface FeedEntry {
+  id: string;
+  sourceId: string;
+  sourceTitle: string;
+  kind: ItemKind;
+  title: string;
+  url: string;
+  summary: string | null;
+  imageUrl: string | null;
+  mediaUrl: string | null;
+  embedId: string | null;
+  durationSec: number | null;
+  publishedAt: string;
+  liked: -1 | 0 | 1;
+  saved: boolean;
+  progressPct: number;
+}

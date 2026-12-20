@@ -1,0 +1,112 @@
+import { createClient } from "./supabase/server";
+import { affinityFromStates, pickBriefing, rank, type ItemState } from "./rank";
+import type { FeedEntry } from "./types";
+
+const WINDOW_DAYS = 10;
+
+interface Row {
+  id: string;
+  source_id: string;
+  kind: FeedEntry["kind"];
+  title: string;
+  url: string;
+  summary: string | null;
+  image_url: string | null;
+  media_url: string | null;
+  embed_id: string | null;
+  duration_sec: number | null;
+  published_at: string;
+  sources: { title: string } | null;
+}
+
+function toEntry(r: Row, st?: ItemState): FeedEntry {
+  return {
+    id: r.id,
+    sourceId: r.source_id,
+    sourceTitle: r.sources?.title ?? "",
+    kind: r.kind,
+    title: r.title,
+    url: r.url,
+    summary: r.summary,
+    imageUrl: r.image_url,
+    mediaUrl: r.media_url,
+    embedId: r.embed_id,
+    durationSec: r.duration_sec,
+    publishedAt: r.published_at,
+    liked: st?.liked ?? 0,
+    saved: st?.saved ?? false,
+    progressPct: st?.progressPct ?? 0,
+  };
+}
+
+const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title)";
+
+async function loadStates(userId: string): Promise<Map<string, ItemState>> {
+  const db = await createClient();
+  const { data } = await db.from("interactions").select("item_id, liked, saved, progress_pct").eq("user_id", userId);
+  return new Map(
+    (data ?? []).map((r) => [r.item_id as string, { liked: r.liked as -1 | 0 | 1, saved: r.saved as boolean, progressPct: r.progress_pct as number }]),
+  );
+}
+
+/** Itens das fontes que o usuário assina, ordenados pelo ranking dele. */
+export async function getRankedFeed(userId: string): Promise<FeedEntry[]> {
+  const db = await createClient();
+  const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", userId);
+  const sourceIds = (subs ?? []).map((s) => s.source_id as string);
+  if (sourceIds.length === 0) return [];
+
+  const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000).toISOString();
+  const { data } = await db
+    .from("items")
+    .select(COLUMNS)
+    .in("source_id", sourceIds)
+    .gte("published_at", since)
+    .order("published_at", { ascending: false })
+    .limit(300)
+    .overrideTypes<Row[], { merge: false }>();
+
+  const states = await loadStates(userId);
+  const rows = data ?? [];
+  const ranked = rank(
+    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at })),
+    {
+      now: new Date(),
+      states,
+      sourceAffinity: affinityFromStates(rows.map((r) => ({ id: r.id, sourceId: r.source_id })), states),
+      daySeed: new Date().toISOString().slice(0, 10),
+    },
+  );
+  return ranked.map((r) => toEntry(r, states.get(r.id)));
+}
+
+export async function getBriefing(userId: string) {
+  const feed = await getRankedFeed(userId);
+  return { briefing: pickBriefing(feed), feed };
+}
+
+export async function getLibrary(userId: string): Promise<{ saved: FeedEntry[]; history: FeedEntry[] }> {
+  const db = await createClient();
+  const { data } = await db
+    .from("interactions")
+    .select("saved, liked, progress_pct, opened_at, items(" + COLUMNS + ")")
+    .eq("user_id", userId)
+    .or("saved.eq.true,opened_at.not.is.null")
+    .order("updated_at", { ascending: false })
+    .limit(100)
+    .overrideTypes<{ saved: boolean; liked: -1 | 0 | 1; progress_pct: number; opened_at: string | null; items: Row | null }[], { merge: false }>();
+
+  const entries = (data ?? []).flatMap((r) => (r.items ? [{ r, e: toEntry(r.items, { liked: r.liked, saved: r.saved, progressPct: r.progress_pct }) }] : []));
+  return {
+    saved: entries.filter((x) => x.r.saved).map((x) => x.e),
+    history: entries.filter((x) => x.r.opened_at).map((x) => x.e),
+  };
+}
+
+export async function getSources(userId: string) {
+  const db = await createClient();
+  const { data: all } = await db.from("sources").select("id, kind, title, feed_url, category, is_default, last_error, last_fetched_at").order("title");
+  const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", userId);
+  const mine = new Set((subs ?? []).map((s) => s.source_id as string));
+  return (all ?? []).map((s) => ({ ...s, subscribed: mine.has(s.id as string) }));
+}
