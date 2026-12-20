@@ -20,11 +20,11 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
 
   return (
     <main className="mx-auto max-w-6xl">
-      <h1 className="pt-6 text-3xl font-bold tracking-tight">Feed</h1>
+      <h1 className="pt-6 text-4xl font-bold tracking-tight">Feed</h1>
       <nav aria-label="Filtrar por tipo" className="mt-4 flex gap-2 overflow-x-auto pb-1">
         {TYPES.map((t) => (
           <Link key={t.key} href={t.key === "all" ? "/feed" : `/feed?type=${t.key}`}
-            className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 ${type === t.key ? "border-tx bg-tx font-semibold text-bg" : "border-ln text-mu hover:bg-sf2"}`}>
+            className="chip" aria-current={type === t.key}>
             {t.label}
           </Link>
         ))}

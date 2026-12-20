@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import { redirect } from "next/navigation";
 import { Nav } from "@/components/nav";
 import { PlayerProvider } from "@/components/player";
@@ -11,7 +12,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <PlayerProvider>
       <Nav name={name} />
-      <div className="px-4 pb-28 md:ml-60 md:px-8 md:pb-10">{children}</div>
+      <div className="px-4 pb-32 md:ml-60 md:px-8 md:pb-10"><ViewTransition>{children}</ViewTransition></div>
     </PlayerProvider>
   );
 }

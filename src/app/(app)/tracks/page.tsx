@@ -36,7 +36,7 @@ export default async function TracksPage() {
       </form>
 
       {tracks.length === 0 && <p className="mt-8 text-sm text-mu">Nenhuma trilha ainda.</p>}
-      <div className="mt-6 grid gap-5">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5">
         {tracks.map((t) => {
           const entries = [...t.track_entries].sort((a, b) => a.position - b.position);
           const done = entries.filter((e) => e.done).length;
@@ -74,7 +74,7 @@ export default async function TracksPage() {
                   <select name="item" aria-label="Item salvo para adicionar" className="min-h-11 min-w-0 flex-1 rounded-xl border border-ln bg-bg2 px-3">
                     {options.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
                   </select>
-                  <button className="min-h-11 rounded-full border border-ln px-4 font-semibold hover:bg-sf2">Adicionar</button>
+                  <button className="min-h-11 shrink-0 rounded-full border border-ln px-4 font-semibold hover:bg-sf2">Adicionar</button>
                 </form>
               ) : (
                 <p className="mt-3 text-xs text-mu">Salve itens no Feed para poder adicioná-los aqui.</p>

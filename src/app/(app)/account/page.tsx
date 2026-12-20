@@ -22,7 +22,7 @@ export default async function AccountPage() {
   const linked = link?.chat_id != null;
 
   return (
-    <main className="mx-auto grid max-w-2xl gap-6">
+    <main className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
       <h1 className="pt-6 text-3xl font-bold tracking-tight">Conta</h1>
 
       <section className={card}>

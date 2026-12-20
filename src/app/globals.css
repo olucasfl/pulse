@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
+/* Tema escuro por padrão; segue o sistema se o aparelho estiver em modo claro. */
 :root {
+  color-scheme: dark;
   --bg: #07080d;
-  --bg2: #10121b;
+  --bg2: #0f111a;
   --sf: rgba(255, 255, 255, 0.045);
   --sf2: rgba(255, 255, 255, 0.09);
   --ln: rgba(255, 255, 255, 0.1);
@@ -10,6 +12,26 @@
   --mu: #9ca2b8;
   --ac: #8b7cff;
   --ac2: #38d6f2;
+  --glow1: rgba(139, 124, 255, 0.22);
+  --glow2: rgba(56, 214, 242, 0.1);
+  --shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.7);
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f6fb;
+    --bg2: #ffffff;
+    --sf: #ffffff;
+    --sf2: #eceef7;
+    --ln: rgba(20, 24, 50, 0.12);
+    --tx: #12141f;
+    --mu: #555b73;
+    --ac: #5b47f5;
+    --ac2: #0891b2;
+    --glow1: rgba(91, 71, 245, 0.12);
+    --glow2: rgba(8, 145, 178, 0.08);
+    --shadow: 0 18px 40px -22px rgba(20, 24, 50, 0.35);
+  }
 }
 
 @theme inline {
@@ -27,12 +49,100 @@
 }
 
 body {
-  background: radial-gradient(60% 40% at 85% -8%, rgba(139, 124, 255, 0.2), transparent 70%), radial-gradient(45% 30% at 0% 8%, rgba(56, 214, 242, 0.1), transparent 70%), var(--bg);
+  background:
+    radial-gradient(60% 40% at 85% -8%, var(--glow1), transparent 70%),
+    radial-gradient(45% 30% at 0% 8%, var(--glow2), transparent 70%),
+    var(--bg);
   background-attachment: fixed;
   color: var(--tx);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-button, a { cursor: pointer; }
+button, a, summary { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--ac2); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+::selection { background: color-mix(in oklab, var(--ac) 45%, transparent); }
+
+/* Superfícies */
+.glass {
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--ln);
+}
+.surface { background: var(--sf); border: 1px solid var(--ln); border-radius: 1rem; }
+.gradient-text { background: linear-gradient(120deg, var(--ac), var(--ac2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.btn-primary {
+  display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem;
+  border-radius: 999px; padding: 0 1.4rem; font-weight: 600; color: var(--bg); background: var(--tx);
+  transition: transform .15s, box-shadow .2s;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 30px -10px color-mix(in oklab, var(--ac) 60%, transparent); }
+.btn-primary:active { transform: translateY(0) scale(.98); }
+.btn-ghost {
+  display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem;
+  border-radius: 999px; padding: 0 1.2rem; font-weight: 600; border: 1px solid var(--ln); background: var(--sf);
+  transition: background .2s, transform .15s;
+}
+.btn-ghost:hover { background: var(--sf2); }
+.btn-ghost:active { transform: scale(.98); }
+.chip {
+  display: inline-flex; min-height: 2.75rem; flex: none; align-items: center; border-radius: 999px; padding: 0 1.1rem;
+  border: 1px solid var(--ln); color: var(--mu); transition: background .2s, color .2s;
+}
+.chip:hover { background: var(--sf2); }
+.chip[aria-current="true"], .chip.on { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
+.input {
+  min-height: 2.75rem; width: 100%; border-radius: .9rem; border: 1px solid var(--ln); background: var(--sf);
+  padding: 0 1rem; color: var(--tx); transition: border-color .2s, box-shadow .2s;
+}
+.input::placeholder { color: var(--mu); }
+.input:focus { outline: none; border-color: var(--ac2); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ac2) 25%, transparent); }
+
+/* Linhas horizontais com snap (estilo streaming) */
+.row {
+  display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+  margin-inline: -1rem; padding: .25rem 1rem 1rem; scroll-padding-inline: 1rem;
+  mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1.5rem), transparent);
+}
+.row::-webkit-scrollbar { display: none; }
+.row > * { scroll-snap-align: start; flex: none; }
+@media (min-width: 768px) { .row { margin-inline: -2rem; padding-inline: 2rem; scroll-padding-inline: 2rem; } }
+
+/* Cartão */
+.card { container-type: inline-size; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.card .thumb { transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .35s; box-shadow: var(--shadow); }
+.card:hover .thumb { transform: translateY(-3px) scale(1.015); }
+.card:hover .thumb img { transform: scale(1.06); }
+.card .thumb img { transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+@container (max-width: 15rem) { .card h3 { font-size: .95rem; } }
+
+/* Entrada suave dos itens conforme aparecem na tela (só onde o navegador suporta) */
+@supports (animation-timeline: view()) {
+  .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+}
+
+/* Esqueleto de carregamento */
+.skeleton { position: relative; overflow: hidden; background: var(--sf2); border-radius: .9rem; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--tx) 10%, transparent), transparent);
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Player */
+.slide-up { animation: slide-up .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes slide-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.pop { animation: pop .3s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { 0% { transform: scale(.8); } 100% { transform: scale(1); } }
+
+/* Transições de página (View Transitions API) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
+}
