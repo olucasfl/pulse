@@ -42,6 +42,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     void setProgress(item.id, (el.currentTime / el.duration) * 100);
   };
 
+  // Controles na tela de bloqueio / fones / teclado de mídia (só vale para podcast, que é áudio nosso).
+  useEffect(() => {
+    if (!item?.mediaUrl || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
+    ms.metadata = new MediaMetadata({
+      title: item.title,
+      artist: item.sourceTitle,
+      artwork: item.imageUrl ? [{ src: item.imageUrl }] : [],
+    });
+    const el = () => audio.current;
+    const seek = (d: number) => { const a = el(); if (a) a.currentTime = Math.max(0, a.currentTime + d); };
+    ms.setActionHandler("play", () => void el()?.play());
+    ms.setActionHandler("pause", () => el()?.pause());
+    ms.setActionHandler("seekbackward", (d) => seek(-(d.seekOffset ?? 15)));
+    ms.setActionHandler("seekforward", (d) => seek(d.seekOffset ?? 30));
+    ms.setActionHandler("seekto", (d) => { const a = el(); if (a && d.seekTime != null) a.currentTime = d.seekTime; });
+    return () => {
+      for (const a of ["play", "pause", "seekbackward", "seekforward", "seekto"] as const) ms.setActionHandler(a, null);
+      ms.metadata = null;
+    };
+  }, [item]);
+
   const isAudio = !!item?.mediaUrl;
   const isVideo = !!item?.embedId;
 

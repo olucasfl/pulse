@@ -27,7 +27,7 @@ export default async function SourcesPage() {
               <p className="truncate font-semibold">{s.title as string}</p>
               <p className="text-xs text-mu">
                 {KIND[s.kind as keyof typeof KIND]}{s.category ? ` · ${s.category}` : ""}
-                {s.last_error ? <span className="text-amber-300"> · falhou na última coleta</span> : null}
+                {s.last_error ? <span className="text-warn"> · falhou na última coleta</span> : null}
               </p>
             </div>
             <form action={setSubscribed.bind(null, s.id as string, !s.subscribed)}>

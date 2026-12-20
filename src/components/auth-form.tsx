@@ -42,7 +42,7 @@ export function AuthForm({ mode, action }: Props) {
           autoComplete={signup ? "new-password" : "current-password"}
           className={field}
         />
-        {(message ?? urlError) && <p role="alert" className="text-sm text-amber-300">{message ?? urlError}</p>}
+        {(message ?? urlError) && <p role="alert" className="text-sm text-warn">{message ?? urlError}</p>}
         <button disabled={pending} className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg disabled:opacity-60">
           {pending ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}
         </button>

@@ -18,7 +18,7 @@ export function TokenForm({ serverUrl }: { serverUrl: string }) {
         </select>
         <button disabled={pending} className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg disabled:opacity-60">Gerar acesso</button>
       </form>
-      {state?.error && <p role="alert" className="text-sm text-amber-300">{state.error}</p>}
+      {state?.error && <p role="alert" className="text-sm text-warn">{state.error}</p>}
       {state?.token && (
         <div className="grid gap-2 rounded-xl border border-ac2 bg-sf p-3">
           <p className="text-sm font-semibold">Copie agora: esse código não aparece de novo.</p>

@@ -64,7 +64,7 @@ class Builder implements PromiseLike<Result> {
   private ignoreDup = false;
   private count = false;
   private head = false;
-  private single: "one" | "maybe" | null = null;
+  private singleMode: "one" | "maybe" | null = null;
 
   constructor(private table: string, private uid: string | null, private admin: boolean) {}
 
@@ -107,7 +107,9 @@ class Builder implements PromiseLike<Result> {
   }
   order(col: string, o?: { ascending?: boolean }) { this.orderBy.push(`t.${q(col)} ${o?.ascending === false ? "desc" : "asc"}`); return this; }
   limit(n: number) { this.lim = n; return this; }
-  maybeSingle() { this.single = "maybe"; return this; }
+  maybeSingle() { this.singleMode = "maybe"; return this; }
+  private strict = false;
+  single() { this.strict = true; return this; }
   // O supabase-js usa isto só para tipos; aqui não faz nada.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   overrideTypes<_T, _O = unknown>() { return this as unknown as this; }
@@ -159,7 +161,7 @@ class Builder implements PromiseLike<Result> {
       const mutatedNoSelect = this.op !== "select" && !this.selectCalled;
       if (this.head) return { data: null, error: null, count: rows.length };
       if (mutatedNoSelect) return { data: null, error: null };
-      if (this.single) {
+      if (this.singleMode) {
         if (rows.length > 1) return { data: null, error: { message: "Mais de uma linha" } };
         return { data: rows[0] ?? null, error: null };
       }
@@ -180,7 +182,7 @@ class Builder implements PromiseLike<Result> {
   }
 
   then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, bad?: ((e: unknown) => B | PromiseLike<B>) | null) {
-    return this.run().then(ok, bad);
+    return (this.strict ? this.singleRow() : this.run()).then(ok, bad);
   }
 }
 

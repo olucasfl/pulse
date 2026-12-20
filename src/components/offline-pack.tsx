@@ -35,7 +35,7 @@ export function OfflinePack({ items }: { items: FeedEntry[] }) {
           {busy ? `Guardando ${progress[0]}/${progress[1]}…` : "Preparar"}
         </button>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-warn">{error}</p>}
       {result && (
         <p role="status" className="mt-3 text-sm text-mu">
           {result.pages} páginas guardadas.
