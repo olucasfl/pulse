@@ -20,15 +20,27 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Postgres + Auth + RLS) · Vercel (Cron diário).
 
-## Deploy
+## Rodar no seu computador (sem configurar nada)
+
+```bash
+git clone https://github.com/olucasfl/pulse && cd pulse
+npm install
+npm run dev        # http://localhost:3000
+```
+
+Sem nenhuma variável de ambiente, o Pulse sobe em **modo local**: um Postgres embutido (PGlite) guarda tudo na pasta `.data/`, cria as tabelas e as fontes padrão sozinho, e o cadastro entra direto (sem e-mail de confirmação). Na primeira entrada o Início busca o conteúdo sozinho; depois use **Fontes → Atualizar agora**. Para zerar tudo, apague a pasta `.data/`.
+
+Limites do modo local, ditos com honestidade: é um substituto do Supabase para desenvolvimento e uso pessoal (mesmas tabelas e as mesmas regras de acesso por usuário, mas não é o GoTrue/PostgREST de verdade), uma só instância por vez, e Telegram/cron diário só existem no deploy. Defina `NEXT_PUBLIC_SUPABASE_URL` e o modo local desliga.
+
+## Deploy (Supabase + Vercel)
 
 Passo a passo completo em **[DEPLOY.md](DEPLOY.md)** (Supabase, Vercel, Telegram e Render opcional).
 
-Resumo local: `npm install`, copie `.env.example` para `.env.local`, rode as migrações em `supabase/migrations/` e o `supabase/seed.sql`, depois `npm run dev`.
-
 ## Testes
 
-`npm test` (leitura de feeds, ranking, bloqueio de endereços internos) · `npm run typecheck` · `npm run lint`.
+- `npm test`: feeds, ranking, banco/RLS, MCP, Telegram.
+- `npm run typecheck` · `npm run lint`.
+- `npm run e2e`: abre o app de verdade num navegador e percorre o caminho de um usuário (cadastro, fontes, atualizar, feed, filtro, 👍/salvar, player, trilha, token MCP + chamada real, sair/entrar, isolamento entre contas, visitante, celular). Precisa do app rodando em `:3100` (`npm run build && npx next start -p 3100`) e do Playwright instalado.
 
 ## Estrutura
 

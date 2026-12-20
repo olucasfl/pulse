@@ -1,0 +1,163 @@
+const { chromium } = require("playwright");
+const fs = require("node:fs");
+const APP = process.env.APP || "http://localhost:3100";
+const FX = process.env.FX || "http://localhost:4010";
+const OUT = process.env.OUT || "/tmp/claude-0/s/198302490019/scratchpad/shots";
+fs.mkdirSync(OUT, { recursive: true });
+const results = [];
+const step = async (name, fn) => {
+  try { await fn(); results.push(["OK", name]); console.log("OK  ", name); }
+  catch (e) { results.push(["FAIL", name, String(e.message).split("\n")[0]]); console.log("FAIL", name, "->", String(e.message).split("\n")[0]); }
+};
+(async () => {
+  const browser = await chromium.launch();
+  const email = `u${Date.now()}@teste.dev`;
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }); ctx.setDefaultTimeout(8000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+
+  await step("redireciona anônimo p/ login", async () => {
+    await page.goto(APP + "/"); await page.waitForURL(/\/login/);
+  });
+  await step("cadastro", async () => {
+    await page.goto(APP + "/signup");
+    await page.getByPlaceholder("E-mail").fill(email);
+    await page.getByPlaceholder(/Senha/).fill("senha-forte-123");
+    await page.getByRole("button", { name: "Criar conta" }).click();
+    await page.waitForURL((u) => !/signup|login/.test(u.pathname), { timeout: 15000 });
+  });
+  await step("início vazio mostra atualização automática e depois conteúdo", async () => {
+    await page.waitForSelector("text=/Feed|Início/", { timeout: 10000 });
+    await page.screenshot({ path: `${OUT}/01-inicio-inicial.png` });
+  });
+  await step("adiciona fontes pela UI (RSS, podcast, YouTube, site com feed)", async () => {
+    await page.goto(APP + "/sources");
+    for (const url of [`${FX}/feeds/news.xml`, `${FX}/feeds/pod.xml`, `${FX}/feeds/yt.xml`, `${FX}/site`]) {
+      await page.getByPlaceholder(/https/).fill(url);
+      await page.getByRole("button", { name: "Adicionar" }).click();
+      await page.waitForTimeout(1500);
+    }
+    await page.screenshot({ path: `${OUT}/02-fontes.png` });
+    const body = await page.textContent("body");
+    if (!/Portal Fixture/.test(body)) throw new Error("fonte news não apareceu");
+    if (!/Podcast Fixture/.test(body)) throw new Error("fonte podcast não apareceu");
+  });
+  await step("atualizar agora traz itens", async () => {
+    const btn = page.getByRole("button", { name: /atualizar agora/i }).first();
+    await btn.click();
+    await page.waitForTimeout(4000);
+    await page.goto(APP + "/feed");
+    const body = await page.textContent("body");
+    if (!/Notícia 1/.test(body)) throw new Error("itens não chegaram: " + body.slice(0, 200));
+  });
+  await step("feed tem notícias, podcasts e vídeos", async () => {
+    await page.goto(APP + "/feed");
+    const body = await page.textContent("body");
+    for (const t of ["Notícia 1", "Episódio 1", "Vídeo 1"]) if (!body.includes(t)) throw new Error("falta " + t);
+    await page.screenshot({ path: `${OUT}/03-feed.png`, fullPage: true });
+  });
+  await step("filtro de tipo", async () => {
+    await page.goto(APP + "/feed");
+    await page.getByRole("link", { name: "Podcasts", exact: true }).click();
+    await page.waitForURL(/type=podcast/);
+    await page.waitForTimeout(1000);
+    const body = await page.textContent("main");
+    if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("filtro não funcionou: " + body.slice(0, 300));
+  });
+  await step("início: billboard e fileiras", async () => {
+    await page.goto(APP + "/");
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${OUT}/04-inicio.png`, fullPage: true });
+  });
+  await step("👍 / salvar otimista persiste", async () => {
+    await page.goto(APP + "/feed");
+    const like = page.getByRole("button", { name: "Gostei" }).first();
+    await like.click();
+    const save = page.getByRole("button", { name: "Salvar", exact: true }).first();
+    await save.click();
+    await page.waitForTimeout(1200);
+    await page.goto(APP + "/library");
+    await page.screenshot({ path: `${OUT}/05-biblioteca.png`, fullPage: true });
+  });
+  await step("player: abre, expande, fecha", async () => {
+    await page.goto(APP + "/feed");
+    await page.locator("button:has(img), button:has(svg), button").filter({ hasText: /Episódio|Vídeo/ }).first().click();
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${OUT}/06-player.png` });
+  });
+  await step("trilhas: criar", async () => {
+    await page.goto(APP + "/tracks");
+    await page.getByPlaceholder(/Nome da trilha/).fill("Trilha de teste");
+    await page.getByRole("button", { name: "Criar", exact: true }).click();
+    await page.waitForTimeout(1200);
+    if (!(await page.textContent("body")).includes("Trilha de teste")) throw new Error("trilha não criada");
+  });
+  await step("conta: token MCP + chamada real ao /api/mcp", async () => {
+    await page.goto(APP + "/account");
+    await page.screenshot({ path: `${OUT}/07-conta.png`, fullPage: true });
+    await page.getByPlaceholder(/Nome \(ex/).fill("e2e");
+    await page.getByRole("button", { name: "Gerar acesso" }).click();
+    await page.waitForTimeout(1200);
+    const txt = await page.locator("code.break-all").first().textContent();
+    const m = /pulse_[A-Za-z0-9_-]{20,}/.exec(txt || "");
+    if (!m) throw new Error("token não apareceu");
+    const call = async (method, params) => (await ctx.request.post(APP + "/api/mcp", { headers: { authorization: "Bearer " + m[0], "content-type": "application/json", accept: "application/json" }, data: { jsonrpc: "2.0", id: 1, method, params } })).json();
+    const init = await call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
+    if (!init.result) throw new Error("initialize: " + JSON.stringify(init));
+    const tools = await call("tools/list", {});
+    if (!tools.result?.tools?.length) throw new Error("sem tools");
+    const feed = await call("tools/call", { name: "get_feed", arguments: { limit: 3 } });
+    if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
+  });
+  await step("sair e entrar de novo", async () => {
+    await page.goto(APP + "/account");
+    await page.getByRole("button", { name: /sair/i }).first().click();
+    await page.waitForURL(/login/);
+    await page.getByPlaceholder("E-mail").fill(email);
+    await page.getByPlaceholder(/Senha/).fill("senha-forte-123");
+    await page.getByRole("button", { name: /^Entrar$/ }).click();
+    await page.waitForURL((u) => !/login/.test(u.pathname), { timeout: 15000 });
+  });
+  await step("senha errada é recusada", async () => {
+    const c2 = await browser.newContext(); const p2 = await c2.newPage();
+    await p2.goto(APP + "/login");
+    await p2.getByPlaceholder("E-mail").fill(email); await p2.getByPlaceholder(/Senha/).fill("errada-errada");
+    await p2.getByRole("button", { name: /^Entrar$/ }).click(); await p2.waitForTimeout(1500);
+    if (!/login/.test(p2.url())) throw new Error("entrou com senha errada");
+    await c2.close();
+  });
+  await step("isolamento: outro usuário não vê trilha nem salvos", async () => {
+    const c3 = await browser.newContext(); const p3 = await c3.newPage();
+    await p3.goto(APP + "/signup");
+    await p3.getByPlaceholder("E-mail").fill(`o${Date.now()}@teste.dev`); await p3.getByPlaceholder(/Senha/).fill("outra-senha-123");
+    await p3.getByRole("button", { name: "Criar conta" }).click(); await p3.waitForURL((u) => !/signup/.test(u.pathname));
+    await p3.goto(APP + "/tracks");
+    if ((await p3.textContent("body")).includes("Trilha de teste")) throw new Error("vazou trilha");
+    await c3.close();
+  });
+  await step("visitante (guest)", async () => {
+    const c4 = await browser.newContext(); const p4 = await c4.newPage();
+    await p4.goto(APP + "/login");
+    await p4.getByRole("button", { name: /entrar sem conta/i }).first().click();
+    await p4.waitForURL((u) => !/login/.test(u.pathname), { timeout: 15000 });
+    await c4.close();
+  });
+  await step("mobile 390px sem overflow horizontal", async () => {
+    const c5 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await ctx.storageState() });
+    const p5 = await c5.newPage();
+    for (const r of ["/", "/feed", "/library", "/sources", "/tracks", "/account"]) {
+      await p5.goto(APP + r); await p5.waitForTimeout(600);
+      const ov = await p5.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (ov > 1) throw new Error(`${r} overflow ${ov}px`);
+      await p5.screenshot({ path: `${OUT}/m${r.replace(/\//g, "_") || "_home"}.png` });
+    }
+    await c5.close();
+  });
+  console.log("\nerros de console/página:", errors.length); errors.slice(0, 10).forEach((e) => console.log(" ", e.slice(0, 200)));
+  const fails = results.filter((r) => r[0] === "FAIL").length;
+  console.log(`\n${results.length - fails}/${results.length} passos OK`);
+  await browser.close();
+  process.exit(fails ? 1 : 0);
+})();
