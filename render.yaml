@@ -1,0 +1,15 @@
+# Opcional. O Vercel Hobby só agenda 1 coleta por dia; este cron no Render chama
+# o mesmo endpoint com mais frequência (a cada 3 horas). Crie via Blueprint no Render.
+services:
+  - type: cron
+    name: pulse-coleta
+    runtime: image
+    image:
+      url: docker.io/curlimages/curl:latest
+    schedule: "0 */3 * * *"
+    dockerCommand: sh -c 'curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/ingest?skip=telegram"'
+    envVars:
+      - key: APP_URL
+        sync: false # ex.: https://seu-app.vercel.app
+      - key: CRON_SECRET
+        sync: false # o mesmo valor configurado no Vercel

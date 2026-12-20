@@ -1,0 +1,63 @@
+# Deploy: Supabase + Vercel (+ Render opcional)
+
+Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
+
+## 1. Supabase
+
+1. Crie um projeto em supabase.com.
+2. **SQL Editor**: rode, nesta ordem, o conteúdo de
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql` e `supabase/seed.sql`.
+3. **Project Settings > API**: anote a *Project URL*, a chave *anon* e a *service_role* (esta é secreta).
+4. **Authentication > URL Configuration**: em *Site URL* coloque o endereço do Vercel (passo 2) e adicione-o em *Redirect URLs*.
+5. **Authentication > Providers > Email**: deixe "Confirm email" ligado em produção.
+6. **Authentication > Email Templates > Confirm signup**: troque o link por
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+   (sem isso o link de confirmação não entra no app).
+7. Para o botão **Entrar sem conta**: Authentication > Sign In / Providers > ative *Allow anonymous sign-ins*. Sem isso o botão mostra um aviso.
+8. O e-mail padrão do Supabase tem limite baixo de envios. Para uso real, configure um SMTP próprio em Authentication > SMTP.
+
+## 2. Vercel
+
+1. Importe o repositório `olucasfl/pulse` em vercel.com/new (framework: Next.js, sem mudar nada).
+2. Em *Environment Variables* defina:
+
+| Variável | Valor |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave anon |
+| `SUPABASE_SERVICE_ROLE_KEY` | chave service_role |
+| `CRON_SECRET` | texto longo aleatório (`openssl rand -hex 32`) |
+| `NEXT_PUBLIC_SITE_URL` | `https://seu-app.vercel.app` |
+
+3. Faça o deploy. O `vercel.json` já agenda a coleta diária às 09:00 UTC (06:00 em Brasília).
+4. **Primeira coleta, para não esperar até amanhã**:
+   `curl -H "Authorization: Bearer SEU_CRON_SECRET" https://seu-app.vercel.app/api/cron/ingest`
+   A resposta lista quantas fontes deram certo e quais falharam.
+
+> Vercel Hobby é para uso não comercial. Se o Pulse virar produto, é preciso o plano Pro.
+
+## 3. Telegram (opcional)
+
+1. No Telegram, fale com **@BotFather**, `/newbot`, e guarde o token e o nome de usuário do bot.
+2. No Vercel defina `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` (texto aleatório) e `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` (sem o @). Faça um novo deploy.
+3. Registre o webhook (uma vez):
+   ```
+   curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
+     --data-urlencode "url=https://seu-app.vercel.app/api/telegram" \
+     --data-urlencode "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
+   ```
+4. No app: Conta > Telegram > Conectar. O briefing chega junto com a coleta diária.
+
+## 4. Render (opcional)
+
+Só se quiser coletar mais de uma vez por dia. Em render.com, *New > Blueprint*, aponte para este repositório (usa `render.yaml`) e preencha `APP_URL` e `CRON_SECRET`. O cron do Render chama `/api/cron/ingest?skip=telegram` a cada 3 horas: coleta, mas não reenvia o briefing do Telegram (esse sai só no cron diário do Vercel).
+
+## 5. Conferir depois do deploy
+
+- [ ] Abrir o site, criar conta, confirmar o e-mail, entrar.
+- [ ] Rodar a primeira coleta e ver itens no Início.
+- [ ] Fontes: algum item marcado "falhou na última coleta"? Troque/remova a fonte.
+- [ ] Tocar um vídeo e um podcast no player; testar minimizar.
+- [ ] Biblioteca > Preparar para voo; desligar a internet e abrir a Biblioteca.
+- [ ] Conta > gerar um acesso e testar no Cursor.
+- [ ] (Telegram) vincular e mandar `/briefing`.

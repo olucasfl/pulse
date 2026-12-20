@@ -6,26 +6,25 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 
 ## O que a v1 faz
 
-- Criar conta, entrar e sair (Supabase Auth, e-mail e senha).
-- Coleta diária de fontes por RSS/Atom: notícias, podcasts e canais do YouTube (feed público do canal).
-- **Início**: briefing do dia (3 notícias, 1 vídeo, 1 podcast) + mais itens.
-- **Feed** com filtro por tipo, **Biblioteca** (continuar, salvos, histórico) e **Fontes** (ligar/desligar e adicionar a sua: canal do YouTube por endereço ou `@nome`, feed RSS, ou site que tenha feed).
-- Player: vídeo (embed do YouTube) e podcast (áudio da fonte), com **tela cheia ↔ minimizado** e botão "Abrir no YouTube/site" se algo não tocar. O progresso de podcast é salvo.
-- Ranking próprio (`src/lib/rank.ts`): recência + afinidade por fonte + variedade diária; 👎 some; item pela metade sobe; concluído desce.
+- **Conta**: cadastro e login por e-mail e senha, confirmação por e-mail, e **entrar sem conta** (depois dá para criar a conta sem perder nada).
+- **Coleta diária** de fontes por RSS/Atom: notícias, podcasts e canais do YouTube (feed público do canal).
+- **Início** com o briefing do dia (3 notícias, 1 vídeo, 1 podcast), **Feed** com filtro por tipo, **Biblioteca** (continuar, salvos, histórico) e **Fontes** (ligar/desligar e adicionar a sua: canal do YouTube, feed RSS ou site com feed).
+- **Player** de vídeo (embed do YouTube) e podcast, com tela cheia ↔ minimizado e botão "Abrir no YouTube/site" se algo não tocar. O progresso de podcast é salvo.
+- **Ranking próprio** (`src/lib/rank.ts`): recência + afinidade por fonte + variedade diária; 👎 some; item pela metade sobe; concluído desce.
+- **Trilhas**: sequências de estudo montadas com os itens salvos, com progresso.
+- **Modo avião** (PWA instalável + service worker): "Preparar para voo" guarda páginas e os podcasts salvos que a fonte deixa baixar.
+- **Telegram**: link de um toque vincula a conta; briefing diário com botões 👍/👎/salvar; `/briefing`, `/parar`, `/retomar`.
+- **Assistentes de IA (MCP)**: servidor em `/api/mcp` com acesso por código pessoal (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar.
 
 ## Stack
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Postgres + Auth + RLS) · Vercel (Cron diário).
 
-## Rodando
+## Deploy
 
-1. Crie um projeto no [Supabase](https://supabase.com). No **SQL Editor**, rode `supabase/migrations/0001_init.sql` e depois `supabase/seed.sql`.
-2. Em Auth > Providers > Email, para testar rápido desligue "Confirm email".
-3. Copie `.env.example` para `.env.local` e preencha (URL, anon key, service role key, `CRON_SECRET`).
-4. `npm install && npm run dev` e abra http://localhost:3000.
-5. Faça a primeira coleta: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/ingest`.
+Passo a passo completo em **[DEPLOY.md](DEPLOY.md)** (Supabase, Vercel, Telegram e Render opcional).
 
-No Vercel, defina as mesmas variáveis. `vercel.json` já agenda a coleta diária (09:00 UTC); o Vercel manda o `CRON_SECRET` sozinho.
+Resumo local: `npm install`, copie `.env.example` para `.env.local`, rode as migrações em `supabase/migrations/` e o `supabase/seed.sql`, depois `npm run dev`.
 
 ## Testes
 
@@ -46,8 +45,11 @@ src/proxy.ts         sessão e proteção de rotas
 
 ## Limites conhecidos da v1
 
-- **Não foi testado contra um Supabase de verdade nem contra os feeds reais**: o ambiente de desenvolvimento não tinha acesso a eles. Testado: parser com feeds de exemplo, ranking, tipos, lint, build e proteção de rotas. Falta o primeiro teste ponta a ponta.
-- As fontes padrão (`supabase/seed.sql`) são endereços que não foram verificados. Se uma falhar, `sources.last_error` mostra o motivo e a tela Fontes sinaliza.
-- Spotify não toca no app (API restrita); use feeds RSS dos podcasts. Reddit e X ficaram de fora.
-- Sem modo offline, PWA, trilhas, Telegram ou conexão com assistentes (MCP) ainda.
+- **Verificado aqui**: parser com feeds de exemplo; ranking; esquema, gatilho de cadastro e RLS num Postgres real em memória (PGlite); protocolo MCP; formatação do Telegram; service worker e áudio offline num Chromium; tipos, lint, build e proteção de rotas. `npm test` roda tudo isso.
+- **Não verificado** (o ambiente de desenvolvimento não alcançava): Supabase Auth de verdade (cadastro, confirmação por e-mail, login anônimo), as fontes padrão ao vivo, o player com vídeo/áudio reais, o Telegram de verdade e o MCP dentro de um cliente real. O primeiro deploy é o primeiro teste ponta a ponta; use a lista no fim do DEPLOY.md.
+- As fontes padrão (`supabase/seed.sql`) não foram verificadas; se uma falhar, a tela Fontes sinaliza e `sources.last_error` mostra o motivo.
+- **MCP**: Claude.ai, ChatGPT e Meta AI exigem login por OAuth, que **não** está implementado (só código pessoal). Cursor tem conexão de um clique.
+- Alguns podcasts não permitem download pelo navegador (CORS); para esses, o modo avião não guarda o áudio.
+- Spotify não toca no app (API restrita); use os feeds RSS dos podcasts. Reddit e X ficaram de fora.
 - O progresso de vídeo do YouTube não é salvo (o embed não expõe isso sem a API do player).
+- Vercel Hobby é para uso não comercial.
