@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { OfflinePack } from "@/components/offline-pack";
 import { ItemCard } from "@/components/item-card";
 import { getLibrary } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -19,12 +21,16 @@ function Section({ title, items, empty }: { title: string; items: FeedEntry[]; e
 export default async function LibraryPage() {
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const { saved, history } = await getLibrary(data.user!.id);
+  const { saved, history } = await getLibrary(db, data.user!.id);
   const resume = history.filter((h) => h.progressPct > 0 && h.progressPct < 100);
 
   return (
     <main className="mx-auto max-w-6xl">
-      <h1 className="pt-6 text-3xl font-bold tracking-tight">Biblioteca</h1>
+      <div className="flex items-center justify-between pt-6">
+        <h1 className="text-3xl font-bold tracking-tight">Biblioteca</h1>
+        <Link href="/tracks" className="text-sm text-mu underline">Trilhas</Link>
+      </div>
+      <OfflinePack items={saved} />
       {resume.length > 0 && <Section title="Continuar" items={resume} empty="" />}
       <Section title="Salvos" items={saved} empty="Nada salvo ainda. Use o marcador em qualquer item." />
       <Section title="Histórico" items={history} empty="O que você abrir aparece aqui, para ver de novo." />

@@ -6,6 +6,8 @@ import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
 import { resolveSource } from "./ingest/resolve";
 import { ingestSource } from "./ingest/run";
+import { randomBytes } from "node:crypto";
+import { generateToken, hashToken } from "./tokens";
 
 async function requireUser() {
   const db = await createClient();
@@ -97,4 +99,98 @@ export async function setSubscribed(sourceId: string, on: boolean) {
   if (on) await db.from("user_sources").upsert({ user_id: user.id, source_id: sourceId }, { onConflict: "user_id,source_id" });
   else await db.from("user_sources").delete().eq("user_id", user.id).eq("source_id", sourceId);
   revalidatePath("/", "layout");
+}
+
+// ---------- Entrada sem conta e conta ----------
+
+export async function signInGuest() {
+  const db = await createClient();
+  const { error } = await db.auth.signInAnonymously();
+  if (error) redirect("/login?erro=sem-conta");
+  redirect("/");
+}
+
+export async function upgradeAccount(_: string | null, fd: FormData): Promise<string | null> {
+  const { db } = await requireUser();
+  const password = text(fd, "password");
+  if (password.length < 8) return "A senha precisa ter pelo menos 8 caracteres.";
+  const { error } = await db.auth.updateUser({ email: text(fd, "email"), password });
+  if (error) return error.message;
+  revalidatePath("/", "layout");
+  return "Pronto. Se pedirmos, confirme o e-mail que enviamos.";
+}
+
+// ---------- Trilhas ----------
+
+export async function createTrack(fd: FormData) {
+  const { db, user } = await requireUser();
+  const title = text(fd, "title").slice(0, 120);
+  if (title) await db.from("tracks").insert({ user_id: user.id, title });
+  revalidatePath("/tracks");
+}
+
+export async function deleteTrack(trackId: string) {
+  const { db } = await requireUser();
+  await db.from("tracks").delete().eq("id", trackId);
+  revalidatePath("/tracks");
+}
+
+export async function addToTrack(trackId: string, fd: FormData) {
+  const { db } = await requireUser();
+  const itemId = text(fd, "item");
+  if (!itemId) return;
+  const { count } = await db.from("track_entries").select("id", { count: "exact", head: true }).eq("track_id", trackId);
+  await db.from("track_entries").upsert({ track_id: trackId, item_id: itemId, position: count ?? 0 }, { onConflict: "track_id,item_id", ignoreDuplicates: true });
+  revalidatePath("/tracks");
+}
+
+export async function setEntryDone(entryId: string, done: boolean) {
+  const { db } = await requireUser();
+  await db.from("track_entries").update({ done }).eq("id", entryId);
+  revalidatePath("/tracks");
+}
+
+export async function removeEntry(entryId: string) {
+  const { db } = await requireUser();
+  await db.from("track_entries").delete().eq("id", entryId);
+  revalidatePath("/tracks");
+}
+
+// ---------- Assistentes (MCP) ----------
+
+export async function createApiToken(_: { token?: string; error?: string } | null, fd: FormData) {
+  const { db, user } = await requireUser();
+  const name = text(fd, "name").slice(0, 60) || "Meu assistente";
+  const token = generateToken();
+  const { error } = await db.from("api_tokens").insert({ user_id: user.id, name, token_hash: hashToken(token) });
+  if (error) return { error: "Não foi possível criar o acesso." };
+  revalidatePath("/account");
+  return { token };
+}
+
+export async function revokeApiToken(id: string) {
+  const { db } = await requireUser();
+  await db.from("api_tokens").delete().eq("id", id);
+  revalidatePath("/account");
+}
+
+// ---------- Telegram ----------
+
+export async function startTelegramLink() {
+  const { db, user } = await requireUser();
+  const code = randomBytes(6).toString("base64url");
+  await db.from("telegram_links").upsert({ user_id: user.id, link_code: code, chat_id: null, linked_at: null }, { onConflict: "user_id" });
+  revalidatePath("/account");
+}
+
+export async function setTelegramDaily(on: boolean) {
+  const { db, user } = await requireUser();
+  await db.from("telegram_links").update({ daily: on }).eq("user_id", user.id);
+  revalidatePath("/account");
+}
+
+export async function unlinkTelegram() {
+  const { db, user } = await requireUser();
+  await db.from("telegram_links").delete().eq("user_id", user.id);
+  revalidatePath("/account");
 }

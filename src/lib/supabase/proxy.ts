@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/api/cron"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/cron", "/api/mcp", "/api/telegram", "/offline", "/sw.js", "/manifest.webmanifest"];
 
 /** Renova a sessão e manda quem não está logado para /login. */
 export async function updateSession(request: NextRequest) {

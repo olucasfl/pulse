@@ -15,7 +15,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const type = typeof sp.type === "string" ? sp.type : "all";
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const all = await getRankedFeed(data.user!.id);
+  const all = await getRankedFeed(db, data.user!.id);
   const items = type === "all" ? all : all.filter((i) => i.kind === type);
 
   return (

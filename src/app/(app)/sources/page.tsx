@@ -8,7 +8,7 @@ const KIND = { news: "Notícias", video: "YouTube", podcast: "Podcast" } as cons
 export default async function SourcesPage() {
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const sources = await getSources(data.user!.id);
+  const sources = await getSources(db, data.user!.id);
 
   return (
     <main className="mx-auto max-w-3xl">

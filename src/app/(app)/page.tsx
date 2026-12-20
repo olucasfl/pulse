@@ -11,7 +11,7 @@ function greeting() {
 export default async function HomePage() {
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const { briefing, feed } = await getBriefing(data.user!.id);
+  const { briefing, feed } = await getBriefing(db, data.user!.id);
   const rest = feed.filter((f) => !briefing.some((b) => b.id === f.id)).slice(0, 12);
 
   if (feed.length === 0) {
