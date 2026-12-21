@@ -6,7 +6,7 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
 
 1. Crie um projeto em supabase.com.
 2. **SQL Editor**: rode, nesta ordem, o conteúdo de
-   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql` e `supabase/seed.sql` (o seed carrega o catálogo de ~180 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql`, `supabase/migrations/0006_topics.sql` e `supabase/seed.sql` (o seed carrega o catálogo de ~180 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
 3. **Project Settings > API**: anote a *Project URL*, a chave *anon* e a *service_role* (esta é secreta).
 4. **Authentication > URL Configuration**: em *Site URL* coloque o endereço do Vercel (passo 2) e adicione-o em *Redirect URLs*.
 5. **Authentication > Providers > Email**: deixe "Confirm email" ligado em produção.

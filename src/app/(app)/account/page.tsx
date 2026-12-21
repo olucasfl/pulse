@@ -1,7 +1,9 @@
 import { headers } from "next/headers";
-import { revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
+import { removeTopic, revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
 import { revokeOAuthApp } from "@/lib/oauth-actions";
 import { createClient } from "@/lib/supabase/server";
+import { TopicForm } from "@/components/topic-form";
+import { loadTopics, WEIGHT_LABEL } from "@/lib/topics";
 import { TokenForm } from "@/components/token-form";
 import { UpgradeForm } from "@/components/upgrade-form";
 
@@ -12,7 +14,8 @@ export default async function AccountPage() {
   const db = await createClient();
   const { data: auth } = await db.auth.getUser();
   const user = auth.user!;
-  const [{ data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
+  const [topics, { data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
+    loadTopics(db, user.id),
     db.from("telegram_links").select("link_code, chat_id, daily").eq("user_id", user.id).maybeSingle(),
     db.from("api_tokens").select("id, name, scope, created_at, last_used_at").order("created_at", { ascending: false }),
     db.from("oauth_tokens").select("id, client_id, scope, created_at, last_used_at").eq("user_id", user.id).order("created_at", { ascending: false }),
@@ -38,6 +41,23 @@ export default async function AccountPage() {
           </>
         ) : (
           <form action={signOut} className="mt-3"><button className={pill}>Sair</button></form>
+        )}
+      </section>
+
+      <section className={card} aria-labelledby="assuntos">
+        <h2 id="assuntos" className="font-semibold">Assuntos</h2>
+        <p className="mb-3 mt-1 text-sm text-mu">Diga o que você quer ver mais ou menos. O Pulse procura o assunto no título, no resumo e na fonte. &quot;Nunca mostrar&quot; esconde o item de vez. Um assistente conectado por MCP também pode mexer aqui.</p>
+        <TopicForm />
+        {topics.length > 0 && (
+          <ul className="mt-3 divide-y divide-ln">
+            {topics.map((t) => (
+              <li key={t.topic} className="flex items-center gap-3 py-2">
+                <p className="min-w-0 flex-1 truncate font-semibold">{t.topic}</p>
+                <span className="shrink-0 text-xs text-mu">{WEIGHT_LABEL[t.weight]}</span>
+                <form action={removeTopic.bind(null, t.topic)}><button aria-label={`Remover o assunto ${t.topic}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Remover</button></form>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 
@@ -71,7 +91,7 @@ export default async function AccountPage() {
               <li key={t.id as string} className="flex items-center gap-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{t.name as string}</p>
-                  <p className="text-xs text-mu">{t.scope === "write" ? "ler e salvar/avaliar" : "só leitura"} · {t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
+                  <p className="text-xs text-mu">{t.scope === "write" ? "ler e alterar preferências" : "só leitura"} · {t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
                 </div>
                 <form action={revokeApiToken.bind(null, t.id as string)}><button className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
               </li>
@@ -93,7 +113,7 @@ export default async function AccountPage() {
                 <li key={a.id as string} className="flex items-center gap-3 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{name}</p>
-                    <p className="text-xs text-mu">{a.scope === "write" ? "ler e salvar/avaliar" : "só leitura"} · conectado em {new Date(a.created_at as string).toLocaleDateString("pt-BR")}</p>
+                    <p className="text-xs text-mu">{a.scope === "write" ? "ler e alterar preferências" : "só leitura"} · conectado em {new Date(a.created_at as string).toLocaleDateString("pt-BR")}</p>
                   </div>
                   <form action={revokeOAuthApp.bind(null, a.id as string)}><button aria-label={`Revogar acesso de ${name}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
                 </li>

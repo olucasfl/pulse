@@ -11,6 +11,7 @@ import { isLocalMode } from "./local/mode";
 import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
 import { safeNext } from "./oauth";
+import { deleteTopic, saveTopic } from "./topics";
 
 async function requireUser() {
   const db = await createClient();
@@ -236,4 +237,21 @@ export async function refreshNow(): Promise<string> {
   const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
   revalidatePath("/", "layout");
   return `${ok} de ${results.length} fontes atualizadas, ${items} itens.`;
+}
+
+export async function setTopic(_prev: string | null, form: FormData): Promise<string | null> {
+  const { db, user } = await requireUser();
+  try {
+    await saveTopic(db, user.id, form.get("topic"), form.get("weight"));
+  } catch (e) {
+    return e instanceof Error ? e.message : "Não foi possível salvar o assunto.";
+  }
+  revalidatePath("/", "layout");
+  return null;
+}
+
+export async function removeTopic(topic: string) {
+  const { db, user } = await requireUser();
+  await deleteTopic(db, user.id, topic);
+  revalidatePath("/", "layout");
 }

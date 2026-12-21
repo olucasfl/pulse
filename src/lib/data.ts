@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { affinityFromStates, pickBriefing, rank, type ItemState } from "./rank";
+import { loadTopics } from "./topics";
 import type { FeedEntry } from "./types";
 
 const WINDOW_DAYS = 10;
@@ -64,15 +65,16 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
     .limit(300)
     .overrideTypes<Row[], { merge: false }>();
 
-  const states = await loadStates(db, userId);
+  const [states, topics] = await Promise.all([loadStates(db, userId), loadTopics(db, userId)]);
   const rows = data ?? [];
   const ranked = rank(
-    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at })),
+    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}` })),
     {
       now: new Date(),
       states,
       sourceAffinity: affinityFromStates(rows.map((r) => ({ id: r.id, sourceId: r.source_id })), states),
       daySeed: new Date().toISOString().slice(0, 10),
+      topics,
     },
   );
   return ranked.map((r) => toEntry(r, states.get(r.id)));

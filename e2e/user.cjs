@@ -184,6 +184,47 @@ const step = async (name, fn) => {
     const feed = await call("tools/call", { name: "get_feed", arguments: { limit: 3 } });
     if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
   });
+  await step("MCP: preferências de assunto e fontes por conversa", async () => {
+    await page.goto(APP + "/account");
+    await page.getByPlaceholder(/Nome \(ex/).fill("e2e-write");
+    await page.getByLabel("Permissão").selectOption("write");
+    await page.getByRole("button", { name: "Gerar acesso" }).click();
+    await page.waitForTimeout(1200);
+    const tok = /pulse_[A-Za-z0-9_-]{20,}/.exec((await page.locator("code.break-all").first().textContent()) || "");
+    if (!tok) throw new Error("token de escrita não apareceu");
+    const tool = async (name, args) => {
+      const r = await (await ctx.request.post(APP + "/api/mcp", { headers: { authorization: "Bearer " + tok[0], "content-type": "application/json", accept: "application/json" }, data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } } })).json();
+      return { err: r.result?.isError, text: r.result?.content?.[0]?.text ?? JSON.stringify(r) };
+    };
+    const feedText = async () => (await tool("get_feed", { limit: 30 })).text;
+    if (!(await feedText()).includes("Notícia 2")) throw new Error("feed deveria ter Notícia 2 antes");
+    let r = await tool("set_topic", { topic: "Notícia 2", weight: -2 });
+    if (r.err) throw new Error("set_topic: " + r.text);
+    if ((await feedText()).includes("Notícia 2:")) throw new Error("assunto -2 não escondeu o item");
+    r = await tool("set_topic", { topic: "x", weight: 1 });
+    if (!r.err) throw new Error("assunto curto deveria falhar");
+    r = await tool("set_topic", { topic: "noticia 4", weight: 2 });
+    const prefs = JSON.parse((await tool("list_preferences", {})).text);
+    if (prefs.assuntos.length !== 2) throw new Error("list_preferences: " + JSON.stringify(prefs));
+    const feed = JSON.parse(await feedText());
+    if (!feed[0].titulo.includes("Notícia 4")) throw new Error("assunto +2 não subiu o item: " + feed[0].titulo);
+    // Aparece em Conta e dá para remover pela tela.
+    await page.goto(APP + "/account");
+    if (!(await page.textContent("body")).includes("noticia 2")) throw new Error("assunto não aparece em Conta");
+    await page.getByRole("button", { name: "Remover o assunto noticia 2" }).click();
+    await page.waitForTimeout(1000);
+    if (!(await feedText()).includes("Notícia 2")) throw new Error("remover assunto não devolveu o item");
+    r = await tool("remove_topic", { topic: "noticia 4" });
+    // Fontes por conversa.
+    const list = JSON.parse((await tool("list_sources", { query: "tecnoblog" })).text);
+    if (list.fontes.length !== 1 || !list.fontes[0].ativa) throw new Error("list_sources: " + JSON.stringify(list));
+    r = await tool("set_source", { source: "Tecnoblog", enabled: false });
+    if (r.err) throw new Error("set_source: " + r.text);
+    if (JSON.parse((await tool("list_sources", { query: "tecnoblog" })).text).fontes[0].ativa) throw new Error("set_source não desligou");
+    r = await tool("set_source", { source: "fonte que nao existe", enabled: true });
+    if (!r.err) throw new Error("fonte inexistente deveria falhar");
+    await tool("set_source", { source: "Tecnoblog", enabled: true });
+  });
   await step("OAuth: registro, consentimento, PKCE, MCP, refresh, rejeições e revogação", async () => {
     const crypto = require("node:crypto");
     const REDIR = "http://localhost:9/callback";

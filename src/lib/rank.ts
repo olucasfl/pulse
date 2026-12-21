@@ -1,10 +1,13 @@
 import type { ItemKind } from "./ingest/types";
+import { topicEffect, type Topic } from "./topics";
 
 export interface Candidate {
   id: string;
   sourceId: string;
   kind: ItemKind;
   publishedAt: string;
+  /** Título, resumo e fonte juntos: é onde os assuntos do usuário são procurados. */
+  text?: string;
 }
 
 export interface ItemState {
@@ -20,6 +23,8 @@ export interface RankContext {
   sourceAffinity: Map<string, number>;
   /** Muda por dia: a variedade muda, mas a ordem não pula a cada recarga. */
   daySeed: string;
+  /** Assuntos que o usuário pediu para ver mais ou menos. */
+  topics?: Topic[];
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -49,7 +54,7 @@ export function score(c: Candidate, ctx: RankContext): number {
   const affinity = clamp(ctx.sourceAffinity.get(c.sourceId) ?? 0, -3, 3) / 3;
   const explore = seeded(c.id + ctx.daySeed) * 0.25; // descoberta: empurra itens fora do padrão
   const s = ctx.states.get(c.id);
-  let v = recency + 0.45 * affinity + explore;
+  let v = recency + 0.45 * affinity + explore + (c.text ? topicEffect(c.text, ctx.topics ?? []).delta : 0);
   if (s) {
     if (s.progressPct >= 100) v -= 0.7; // já concluído
     else if (s.progressPct > 0) v += 0.2; // em andamento: não é "ignorado"
@@ -62,6 +67,7 @@ export function score(c: Candidate, ctx: RankContext): number {
 export function rank<T extends Candidate>(items: T[], ctx: RankContext): T[] {
   return items
     .filter((i) => ctx.states.get(i.id)?.liked !== -1)
+    .filter((i) => !i.text || !topicEffect(i.text, ctx.topics ?? []).blocked)
     .map((i) => ({ i, s: score(i, ctx) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.i);
