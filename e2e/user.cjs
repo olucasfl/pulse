@@ -188,9 +188,9 @@ const step = async (name, fn) => {
     if (await page.locator('aside[aria-labelledby="top10"] img').count()) throw new Error("cartão de comunidade não deveria ter imagem");
     if (!(await page.locator("text=Ao vivo").count())) throw new Error("falta o indicador ao vivo");
     // Idioma: abre em Português; as fontes de teste não têm idioma e aparecem em qualquer filtro.
-    const pt = page.getByRole("link", { name: "Português", exact: true });
-    if ((await pt.getAttribute("aria-current")) !== "true") throw new Error("Português deveria ser o padrão");
-    await page.getByRole("link", { name: "Mais recentes", exact: true }).click();
+    const pt = page.getByRole("button", { name: "Português", exact: true });
+    if ((await pt.getAttribute("aria-pressed")) !== "true") throw new Error("Português deveria ser o padrão");
+    await page.getByRole("button", { name: "Mais recentes", exact: true }).click();
     await page.waitForURL(/ordem=recentes/);
     const first = await page.locator('section[aria-labelledby="conversas"] article h3').first().textContent();
     if (!/Discussão|assunto/.test(first)) throw new Error("lista por mais recentes vazia: " + first);
@@ -230,11 +230,36 @@ const step = async (name, fn) => {
   });
   await step("filtro de tipo", async () => {
     await page.goto(APP + "/feed");
-    await page.getByRole("link", { name: "Podcasts", exact: true }).click();
+    await page.getByRole("tab", { name: "Podcasts", exact: true }).click();
     await page.waitForURL(/type=podcast/);
     await page.waitForTimeout(1000);
     const body = await page.textContent("main");
     if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("filtro não funcionou: " + body.slice(0, 300));
+  });
+  await step("filtro por tema: chip filtra na hora, URL compartilhável, vazio e limpar", async () => {
+    await page.goto(APP + "/account");
+    await page.locator("#topic").fill("episodio");
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.waitForTimeout(1200);
+    await page.goto(APP + "/feed");
+    const chip = page.getByRole("group", { name: "Meus temas" }).getByRole("button", { name: /^Episodio/ });
+    await chip.waitFor();
+    await chip.click();
+    await page.waitForURL(/tema=episodio/);
+    let body = await page.textContent("main");
+    if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("tema não filtrou: " + body.slice(0, 300));
+    // Abre direto pela URL já filtrado
+    await page.goto(APP + "/feed?tema=episodio");
+    body = await page.textContent("main");
+    if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("?tema não veio filtrado");
+    // Tema + tipo: notícias com o tema de episódio fica vazio, com mensagem clara
+    await page.getByRole("tab", { name: "Notícias", exact: true }).click();
+    await page.getByText(/Nada de Episodio por aqui ainda/).waitFor({ timeout: 3000 });
+    await page.getByRole("button", { name: "Limpar", exact: true }).click();
+    await page.getByText(/Notícia 1/).first().waitFor({ timeout: 3000 });
+    await page.goto(APP + "/account");
+    await page.getByRole("button", { name: "Remover o assunto episodio" }).click();
+    await page.waitForTimeout(800);
   });
   await step("início: billboard e fileiras", async () => {
     await page.goto(APP + "/");

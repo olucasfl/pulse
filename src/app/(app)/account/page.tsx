@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
 import { firstName } from "@/lib/name";
+import { ClientTabs } from "@/components/client-tabs";
 import { TokenForm } from "@/components/token-form";
 import { UpgradeForm } from "@/components/upgrade-form";
 
@@ -66,13 +67,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         {user.is_anonymous && <div className="w-full"><UpgradeForm /></div>}
       </div>
 
-      <nav aria-label="Seções da conta" className="tabs mt-8">
-        {TABS.map(([id, label]) => <Link key={id} href={id === "perfil" ? "/account" : `/account?aba=${id}`} aria-current={aba === id ? "page" : undefined} className="tab">{label}</Link>)}
-      </nav>
-
-      <div className="mt-8">
-        <div className="grid min-w-0 gap-14">
-          {aba === "perfil" && <section id="interesses" aria-labelledby="perfil" className="scroll-mt-8">
+      <ClientTabs param="aba" def="perfil" initial={aba} label="Seções da conta" className="mt-8" tabs={TABS.map(([key, label]) => ({ key, label }))} panels={{
+        perfil: <div className="mt-8 grid min-w-0 gap-14">
+          <section id="interesses" aria-labelledby="perfil" className="scroll-mt-8">
             <h2 id="perfil" className="text-2xl font-bold tracking-tight md:text-3xl">Seu perfil de interesses</h2>
             <p className="mt-2 max-w-xl text-mu">
               {prefs.answers
@@ -101,9 +98,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
               )}
             </div>
 
-          </section>}
-
-          {aba === "aprendeu" && <section aria-labelledby="aprendeu-t">
+          </section>
+        </div>,
+        aprendeu: <div className="mt-8 grid min-w-0 gap-14"><section aria-labelledby="aprendeu-t">
             <div aria-labelledby="aprendeu">
               <h2 id="aprendeu-t" className="text-2xl font-bold tracking-tight md:text-3xl">O que o Pulse aprendeu</h2>
               <p className="mb-4 mt-1 max-w-xl text-mu">Além do que você escolheu, o Pulse observa o que você abre, assiste, curte e salva nos últimos 60 dias e sobe conteúdo parecido, de outras fontes também. Reserva cerca de 15% da frente para coisas fora do seu perfil, evita repetir a mesma fonte e ajusta aos poucos o peso de recência, de fonte e de duração. Nada some por causa disso: só muda a ordem.</p>
@@ -126,9 +123,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
                 <p className="mt-2 max-w-xl text-xs text-mu">Apaga o seu histórico de itens abertos, o progresso de vídeos e podcasts e os pesos aprendidos (o &quot;Continue de onde parou&quot; e o Histórico da Biblioteca também zeram). Não apaga curtidas, &quot;não quero ver&quot; nem itens salvos, que continuam influenciando; para tirar esses, remova a avaliação ou o salvo de cada item.</p>
               </form>
             </div>
-          </section>}
-
-          {aba === "conectar" && <>
+          </section></div>,
+        conectar: <div className="mt-8 grid min-w-0 gap-14">
           <Section id="telegram" title="Briefing no Telegram" sub="Receba o resumo do dia toda manhã e avalie ou salve sem sair da conversa.">
             {!bot ? (
               <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Indisponível: o bot do Telegram não está configurado neste servidor.</p>
@@ -186,9 +182,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
               )}
             </div>
           </section>
-          </>}
-        </div>
-      </div>
+        </div>,
+      }} />
     </main>
   );
 }

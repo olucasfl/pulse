@@ -4,6 +4,8 @@ export interface FeedEntry {
   id: string;
   sourceId: string;
   sourceTitle: string;
+  /** Categoria da fonte no catálogo (ex.: "Fé", "Esportes"), usada no filtro por tema. */
+  sourceCategory?: string | null;
   lang: "pt" | "en" | null;
   kind: ItemKind;
   title: string;

@@ -9,7 +9,7 @@ const TABS = [
 export default async function WatchPage({ searchParams }: PageProps<"/assistir">) {
   const sp = await searchParams;
   return (
-    <FeedView base="/assistir" tabs={TABS} kinds={["video", "podcast"]} type={typeof sp.type === "string" ? sp.type : "all"} lang={typeof sp.lang === "string" ? sp.lang : "all"}
+    <FeedView tema={typeof sp.tema === "string" ? sp.tema : ""} tabs={TABS} kinds={["video", "podcast"]} type={typeof sp.type === "string" ? sp.type : "all"} lang={typeof sp.lang === "string" ? sp.lang : "all"}
       title="Para assistir e ouvir" sub="Canais do YouTube e podcasts para encher o seu dia com conteúdo de verdade."
       kicker={(n) => `${n} ${n === 1 ? "episódio ou vídeo" : "episódios e vídeos"} recentes`} empty="Nada com esse filtro por enquanto." />
   );

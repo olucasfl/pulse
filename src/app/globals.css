@@ -117,7 +117,7 @@ button, a, summary { cursor: pointer; }
 }
 .chip:hover { background: var(--sf2); }
 .chip:has(:checked):hover { background: var(--tx); }
-.chip[aria-current="true"], .chip.on, .chip:has(:checked) { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
+.chip[aria-current="true"], .chip[aria-pressed="true"], .chip.on, .chip:has(:checked) { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
 .input {
   min-height: 2.75rem; width: 100%; border-radius: .9rem; border: 1px solid var(--ln); background: var(--sf);
   padding: 0 1rem; color: var(--tx); transition: border-color .2s, box-shadow .2s;
@@ -415,3 +415,8 @@ html { scroll-behavior: smooth; }
 .hero-btn:active { transform: scale(.94); }
 .hero button:focus-visible, .hero a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .hero-slide, .hero-slide .hero-text > * { transition: none !important; } }
+
+/* Troca de aba/filtro: entrada curta do painel novo, sem esperar nada. */
+@keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.panel-in { animation: panel-in .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .panel-in { animation: none; } }

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { RowItem, Tile } from "@/components/cards";
 import { Empty } from "@/components/empty";
 import { useQueue } from "@/components/queue";
+import { ThemeBar, ThemeEmpty, useThemeFilter } from "@/components/theme-filter";
+import type { Theme } from "@/lib/themes";
 import type { FeedEntry } from "@/lib/types";
 
 type Tab = "later" | "resume" | "saved" | "liked" | "history";
@@ -21,7 +23,7 @@ const EMPTY: Record<Tab, string> = {
 };
 
 /** Biblioteca com abas, busca, filtro por tipo, ordem e troca entre grade e lista. */
-export function LibraryView({ saved, history }: { saved: FeedEntry[]; history: FeedEntry[] }) {
+export function LibraryView({ saved, history, themes = [], tema = "" }: { saved: FeedEntry[]; history: FeedEntry[]; themes?: Theme[]; tema?: string }) {
   const queue = useQueue();
   const lists = useMemo(() => {
     const all = new Map<string, FeedEntry>();
@@ -45,12 +47,18 @@ export function LibraryView({ saved, history }: { saved: FeedEntry[]; history: F
   const tabs: { key: Tab; label: string }[] = [
     { key: "later", label: "Ver depois" }, { key: "resume", label: "Continuar" }, { key: "saved", label: "Salvos" }, { key: "liked", label: "Curtidos" }, { key: "history", label: "Histórico" },
   ];
-  const items = useMemo(() => {
+  const pool = useMemo(() => [...new Map([...lists.later, ...lists.saved, ...lists.history].map((i) => [i.id, i])).values()], [lists]);
+  const th = useThemeFilter(pool, themes, tema);
+  const scope = useMemo(() => {
     const needle = norm(q.trim());
-    const out = lists[tab].filter((i) => (kind === "all" || i.kind === kind) && (!needle || norm(`${i.title} ${i.sourceTitle}`).includes(needle)));
+    return lists[tab].filter((i) => (kind === "all" || i.kind === kind) && (!needle || norm(`${i.title} ${i.sourceTitle}`).includes(needle)));
+  }, [lists, tab, q, kind]);
+  const counts = useMemo(() => th.countsFor(scope), [th, scope]);
+  const items = useMemo(() => {
+    const out = th.apply(scope);
     if (tab === "later" && sort === "recent") return out; // a fila mantém a ordem que você montou
     return sort === "title" ? [...out].sort((a, b) => a.title.localeCompare(b.title, "pt")) : out;
-  }, [lists, tab, q, kind, sort]);
+  }, [scope, th, tab, sort]);
 
   return (
     <div className="mt-6">
@@ -78,9 +86,11 @@ export function LibraryView({ saved, history }: { saved: FeedEntry[]; history: F
         {KINDS.map((k) => <button key={k.key} type="button" className="chip" aria-current={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>)}
       </div>
 
+      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
+
       <div id="painel-lib" role="tabpanel" aria-labelledby={`lib-${tab}`} className="mt-6">
         {items.length === 0 ? (
-          <Empty title={lists[tab].length === 0 ? "Nada por aqui ainda" : "Nada com esses filtros"}>{lists[tab].length === 0 ? EMPTY[tab] : "Tente outra busca ou outro tipo."}</Empty>
+          th.selected.length > 0 && lists[tab].length > 0 ? <ThemeEmpty themes={themes} selected={th.selected} empty="Nada com esses filtros" /> : <Empty title={lists[tab].length === 0 ? "Nada por aqui ainda" : "Nada com esses filtros"}>{lists[tab].length === 0 ? EMPTY[tab] : "Tente outra busca ou outro tipo."}</Empty>
         ) : tab === "later" ? (
           <ol className="surface divide-y divide-ln px-2" aria-label="Fila Ver depois">
             {items.map((i, n) => (
