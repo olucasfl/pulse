@@ -200,3 +200,16 @@ button, a, summary { cursor: pointer; }
 .top-bar { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; background: var(--ac); transform-origin: left; animation: top-bar 1.6s var(--e1) forwards; }
 @keyframes top-bar { 0% { transform: scaleX(0); } 30% { transform: scaleX(.55); } 100% { transform: scaleX(.92); } }
 @media (prefers-reduced-motion: reduce) { .top-bar { animation: none; transform: scaleX(.6); } }
+
+/* Comunidade: cartão de texto, barra de calor e indicador "ao vivo" */
+.ccard { position: relative; display: flex; flex-direction: column; border-radius: 1.25rem; border: 1px solid var(--ln); background: var(--sf); padding: 1.25rem; transition: transform .4s var(--e1), box-shadow .4s var(--e1), border-color .2s; }
+.ccard::before { content: ""; position: absolute; inset: 1.1rem auto 1.1rem 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--ac); transform: scaleY(0); transform-origin: top; transition: transform .45s var(--e1); }
+.ccard:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--tx) 25%, var(--ln)); box-shadow: 0 16px 36px -24px color-mix(in oklab, #000 60%, transparent); }
+.ccard:hover::before, .ccard:focus-within::before { transform: scaleY(1); }
+.ccard:hover h3 { text-decoration: underline var(--ac) 2px; text-underline-offset: 4px; }
+.heat { margin-top: .4rem; height: .3rem; overflow: hidden; border-radius: 999px; background: var(--sf2); }
+.heat-fill { display: block; height: 100%; border-radius: inherit; background: var(--ac); transform-origin: left; animation: heat-in 1s var(--e1) both; animation-delay: calc(var(--d, 0) * 70ms + 250ms); }
+@keyframes heat-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.live-dot { position: relative; width: .5rem; height: .5rem; border-radius: 999px; background: var(--ac); }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--ac); animation: live-ping 1.8s var(--e1) infinite; }
+@keyframes live-ping { from { transform: scale(1); opacity: .6; } to { transform: scale(3.2); opacity: 0; } }

@@ -27,6 +27,11 @@ ${[1, 2, 3].map((i) => `<entry><id>yt:video:vid${i}</id><yt:videoId>vid${i}</yt:
   const comm = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>r/fixture</title><link rel="alternate" href="${base}/r/fixture"/>
 ${[1, 2, 3].map((i) => `<entry><id>t3_c${i}</id><title>Discussão ${i}: o que vocês acham?</title><link href="${base}/r/fixture/comments/c${i}"/><updated>${iso(i)}</updated><author><name>/u/pessoa${i}</name></author><content type="html">&lt;p&gt;submitted by &lt;a href="x"&gt;/u/pessoa${i}&lt;/a&gt; &lt;span&gt;&lt;a href="y"&gt;[link]&lt;/a&gt;&lt;/span&gt; &lt;span&gt;&lt;a href="z"&gt;[comments]&lt;/a&gt;&lt;/span&gt;&lt;/p&gt;</content></entry>`).join("")}
 </feed>`;
+  const trends = `<?xml version="1.0"?><rss version="2.0" xmlns:ht="https://trends.google.com/trending/rss"><channel><title>Google Trends Fixture</title><link>${base}/feeds/trends.xml</link>
+<item><title>assunto quente</title><ht:approx_traffic>200+</ht:approx_traffic><link>${base}/feeds/trends.xml</link><pubDate>${d(1)}</pubDate><ht:news_item><ht:news_item_title>Notícia sobre o assunto quente</ht:news_item_title><ht:news_item_url>${base}/materia/1</ht:news_item_url><ht:news_item_source>Portal Fixture</ht:news_item_source></ht:news_item></item>
+<item><title>assunto sem noticia</title><ht:approx_traffic>1000+</ht:approx_traffic><link>${base}/feeds/trends.xml</link><pubDate>${d(2)}</pubDate></item>
+<item><title>assunto morno</title><ht:approx_traffic>50+</ht:approx_traffic><link>${base}/feeds/trends.xml</link><pubDate>${d(3)}</pubDate></item>
+</channel></rss>`;
   const html = `<html><head><link rel="alternate" type="application/rss+xml" href="${base}/feeds/news.xml"></head><body>site com feed</body></html>`;
 
   const telegram = { messages: [], callbacks: [] };
@@ -37,6 +42,7 @@ ${[1, 2, 3].map((i) => `<entry><id>t3_c${i}</id><title>Discussão ${i}: o que vo
     if (u.pathname === "/feeds/pod.xml") return send("application/rss+xml", pod);
     if (u.pathname === "/feeds/yt.xml") return send("application/atom+xml", yt);
     if (u.pathname === "/feeds/comm.xml") return send("application/atom+xml", comm);
+    if (u.pathname === "/feeds/trends.xml") return send("application/rss+xml", trends);
     if (u.pathname === "/site") return send("text/html", html);
     { const m = /^\/materia\/(\d+)$/.exec(u.pathname); if (m) return send("text/html", `<html><head><meta property="og:image" content="/img/og${m[1]}.svg"><title>Matéria ${m[1]}</title></head><body>texto</body></html>`); }
     if (u.pathname === "/feeds/broken.xml") return send("text/html", "<html>não é feed</html>");

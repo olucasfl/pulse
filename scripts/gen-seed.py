@@ -154,6 +154,7 @@ S = [
  (C,"Wikipédia: mais lidos do dia","trend:wikipedia-pt","Em alta","pt",0),
  (C,"Em alta no Bluesky","trend:bluesky","Em alta","en",0),
  (C,"Em alta no Mastodon","trend:mastodon","Em alta","en",0),
+ (C,"YouTube em alta no Brasil","trend:youtube-br","Em alta","pt",0),
  (C,"Em alta no Google (EUA)","https://trends.google.com/trending/rss?geo=US","Em alta","en",0),
  # ---- Google Notícias por assunto (cobrem o que falta em português)
  (N,"Google Notícias: inteligência artificial","https://news.google.com/rss/search?q=intelig%C3%AAncia+artificial&hl=pt-BR&gl=BR&ceid=BR:pt-419","IA","pt",0),

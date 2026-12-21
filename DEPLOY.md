@@ -6,7 +6,7 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
 
 1. Crie um projeto em supabase.com.
 2. **SQL Editor**: rode, nesta ordem, o conteúdo de
-   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql`, `supabase/migrations/0006_topics.sql`, `supabase/migrations/0007_onboarding.sql` (pesquisa de preferências), `supabase/migrations/0008_grants.sql` (permissões das tabelas) e `supabase/seed.sql` (o seed carrega o catálogo de ~190 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql`, `supabase/migrations/0006_topics.sql`, `supabase/migrations/0007_onboarding.sql` (pesquisa de preferências), `supabase/migrations/0008_grants.sql` (permissões das tabelas), `supabase/migrations/0009_score.sql` (medida "mais comentados" da aba Comunidade; sem ela a aba funciona, só sem o ranking) e `supabase/seed.sql` (o seed carrega o catálogo de ~190 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
 3. **Project Settings > API**: anote a *Project URL*, a chave *anon* e a *service_role* (esta é secreta).
 4. **Authentication > URL Configuration**: em *Site URL* coloque o endereço do Vercel (passo 2) e adicione-o em *Redirect URLs*.
 5. **Authentication > Providers > Email**: deixe "Confirm email" ligado em produção.
@@ -29,6 +29,7 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
 | `CRON_SECRET` | texto longo aleatório (`openssl rand -hex 32`) |
 | `NEXT_PUBLIC_SITE_URL` | `https://seu-app.vercel.app` |
 
+   Opcional, `YOUTUBE_API_KEY`: ativa a fonte "YouTube em alta no Brasil" da Comunidade. Crie a chave no Google Cloud (console.cloud.google.com), em *APIs e serviços > Biblioteca > YouTube Data API v3 > Ativar* e depois *Credenciais > Criar credencial > Chave de API* (restrinja a chave à YouTube Data API v3). A cota gratuita é de 10.000 unidades por dia e cada coleta custa 1. Cole a chave **só no campo de variáveis do Vercel**, nunca em chat, commit ou arquivo. Sem ela, a fonte mostra "YOUTUBE_API_KEY não configurada" em Fontes e o resto continua normal. Depois ligue a fonte em Fontes (categoria "Em alta"), ou deixe só o ranking da Comunidade, que lê as fontes "Em alta" para todos.
 3. Faça o deploy. O `vercel.json` já agenda a coleta diária às 09:00 UTC (06:00 em Brasília).
 4. **Primeira coleta, para não esperar até amanhã**:
    `curl -H "Authorization: Bearer SEU_CRON_SECRET" https://seu-app.vercel.app/api/cron/ingest`

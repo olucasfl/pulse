@@ -10,6 +10,8 @@ export interface FeedItem {
   embedId: string | null;
   durationSec: number | null;
   publishedAt: string;
+  /** Medida de "quanto estão falando": buscas, leituras, posts ou comentários, conforme a fonte. */
+  score?: number | null;
 }
 
 export interface ParsedFeed {

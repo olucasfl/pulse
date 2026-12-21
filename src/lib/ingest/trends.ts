@@ -1,3 +1,4 @@
+import { youtubeLabel } from "../community-rank";
 import { blockedByTestMode } from "./fetch";
 import type { FeedItem, ParsedFeed } from "./types";
 
@@ -8,6 +9,7 @@ export const TREND_URLS = {
   wikipediaPt: "trend:wikipedia-pt",
   bluesky: "trend:bluesky",
   mastodon: "trend:mastodon",
+  youtubeBr: "trend:youtube-br",
 } as const;
 
 export const isTrendUrl = (u: string) => u.startsWith("trend:");
@@ -46,6 +48,7 @@ export function parseWikipediaMostRead(json: unknown, now = new Date(), dayKey =
       title,
       url,
       summary: [views ? `${fmt(views)} leituras ontem na Wikipédia.` : null, extract].filter(Boolean).join(" ") || null,
+      score: views,
       imageUrl: str(thumb),
       mediaUrl: null,
       embedId: null,
@@ -72,6 +75,7 @@ export function parseBlueskyTrends(json: unknown, now = new Date(), dayKey = now
       title,
       url,
       summary: posts ? `${fmt(posts)} posts no Bluesky.` : "Em alta no Bluesky agora.",
+      score: posts,
       imageUrl: null,
       mediaUrl: null,
       embedId: null,
@@ -96,6 +100,7 @@ export function parseMastodonTrends(json: unknown, now = new Date(), dayKey = no
       guid: `masto:${dayKey}:${name.toLowerCase()}`,
       title: `#${name}`,
       url,
+      score: Number.isFinite(uses) ? uses : null,
       summary: Number.isFinite(uses) && Number.isFinite(people) ? `${fmt(people)} pessoas fizeram ${fmt(uses)} posts com essa hashtag hoje no Mastodon.` : "Hashtag em alta no Mastodon.",
       imageUrl: null,
       mediaUrl: null,
@@ -104,6 +109,42 @@ export function parseMastodonTrends(json: unknown, now = new Date(), dayKey = no
       publishedAt: stamp(now, out.length),
     });
     if (out.length >= 10) break;
+  }
+  return out;
+}
+
+const count = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
+/** YouTube Data API v3, videos.list?chart=mostPopular. Comentários desativados (campo ausente): vale a visualização. */
+export function parseYoutubeMostPopular(json: unknown, now = new Date()): FeedItem[] {
+  const out: FeedItem[] = [];
+  for (const v of asArr((json as { items?: unknown } | null)?.items)) {
+    const id = str(v.id);
+    const sn = (v.snippet ?? {}) as Record<string, unknown>;
+    const title = str(sn.title);
+    if (!id || !title) continue;
+    const st = (v.statistics ?? {}) as Record<string, unknown>;
+    const comments = count(st.commentCount);
+    const views = count(st.viewCount);
+    const channel = str(sn.channelTitle);
+    const label = youtubeLabel(comments, views);
+    out.push({
+      guid: `ytbr:${id}`,
+      title,
+      url: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
+      // O rótulo vai no resumo porque a coluna `score` guarda só um número.
+      summary: [channel, label].filter(Boolean).join(" · ") || null,
+      score: comments ?? views,
+      imageUrl: null,
+      mediaUrl: null,
+      embedId: null,
+      durationSec: null,
+      publishedAt: stamp(now, out.length),
+    });
+    if (out.length >= 15) break;
   }
   return out;
 }
@@ -131,6 +172,14 @@ export async function fetchTrendFeed(feedUrl: string, timeoutMs = 10_000): Promi
   if (feedUrl === TREND_URLS.mastodon) {
     const json = await getJson("https://mastodon.social/api/v1/trends/tags?limit=12", timeoutMs);
     return { title: "Em alta no Mastodon", siteUrl: "https://mastodon.social", kind: "community", items: parseMastodonTrends(json, now) };
+  }
+  if (feedUrl === TREND_URLS.youtubeBr) {
+    // A chave fica só no servidor (variável de ambiente). Sem ela a fonte apenas mostra o erro em Fontes.
+    const key = process.env.YOUTUBE_API_KEY;
+    if (!key) throw new Error("YOUTUBE_API_KEY não configurada");
+    const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=BR&maxResults=15&key=${encodeURIComponent(key)}`;
+    const json = await getJson(url, timeoutMs);
+    return { title: "YouTube em alta no Brasil", siteUrl: "https://www.youtube.com/feed/trending", kind: "community", items: parseYoutubeMostPopular(json, now) };
   }
   throw new Error(`Fonte em alta desconhecida: ${feedUrl}`);
 }

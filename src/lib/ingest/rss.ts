@@ -80,6 +80,26 @@ function audioEnclosure(node: Node): string | null {
   return enc?.["@_url"] ? String(enc["@_url"]) : null;
 }
 
+/** "200+", "2M+", "20 mil+", "1.000+" -> número aproximado de buscas (Google Trends). */
+export function parseTraffic(v: unknown): number | null {
+  const m = /^\s*([\d.,]+)\s*(k|mil|m|mi)?\s*\+?\s*$/i.exec(text(v));
+  if (!m) return null;
+  const n = Number(m[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  const unit = (m[2] ?? "").toLowerCase();
+  return Math.round(n * (unit === "k" || unit === "mil" ? 1_000 : unit === "m" || unit === "mi" ? 1_000_000 : 1));
+}
+
+/** Hacker News (hnrss) coloca "Points: 123" e "# Comments: 45" na descrição. Comentários valem mais que pontos. */
+export function parseHnScore(html: string): number | null {
+  const c = /#\s*Comments:\s*(\d+)/i.exec(html);
+  if (c) return Number(c[1]);
+  const p = /Points:\s*(\d+)/i.exec(html);
+  return p ? Number(p[1]) : null;
+}
+
+const isTrendsFeed = (channel: Node) => text(channel.link).includes("trends.google.com") || asArray(channel.item as Node | Node[]).some((i) => i["ht:approx_traffic"] !== undefined);
+
 /** Interpreta RSS 2.0, Atom e o feed de canal do YouTube. */
 export function parseFeed(xml: string): ParsedFeed {
   const doc = parser.parse(xml) as Node;
@@ -88,15 +108,35 @@ export function parseFeed(xml: string): ParsedFeed {
 
   if (rss) {
     const channel = rss.channel as Node;
+    const trends = isTrendsFeed(channel);
     const items: FeedItem[] = asArray(channel.item as Node | Node[])
       .map((it) => {
-        const url = text(it.link) || text(it.guid);
+        let url = text(it.link) || text(it.guid);
         const mediaUrl = audioEnclosure(it);
+        const rawDesc = text(it.description);
+        let summary = stripHtml(text(it["itunes:summary"]) || rawDesc || text(it["content:encoded"])) || null;
+        let score: number | null = null;
+        if (trends) {
+          // O <link> do Google Trends é o próprio feed (abria um XML). O destino útil é a 1ª notícia ou uma busca.
+          const news = asArray(it["ht:news_item"] as Node | Node[]);
+          const first = news[0];
+          const newsUrl = first ? text(first["ht:news_item_url"]) : "";
+          const title = stripHtml(text(it.title), 200);
+          url = newsUrl || `https://www.google.com/search?q=${encodeURIComponent(title)}`;
+          const nt = first ? stripHtml(text(first["ht:news_item_title"]), 160) : "";
+          const ns = first ? text(first["ht:news_item_source"]) : "";
+          summary = nt ? (ns ? `${nt} (${ns})` : nt) : summary;
+          score = parseTraffic(it["ht:approx_traffic"]);
+        } else if (rawDesc) {
+          score = parseHnScore(rawDesc);
+        }
         return {
-          guid: text(it.guid) || url,
+          // Google Trends não manda guid e todos os itens têm o mesmo <link>: sem isto, virariam um só item por feed.
+          guid: text(it.guid) || (trends ? `trend:${stripHtml(text(it.title), 200).toLowerCase()}:${toIso(it.pubDate).slice(0, 10)}` : text(it.link) || url),
           title: stripHtml(text(it.title), 200),
           url,
-          summary: stripHtml(text(it["itunes:summary"]) || text(it.description) || text(it["content:encoded"])) || null,
+          summary,
+          score,
           imageUrl: firstImage(it),
           mediaUrl,
           embedId: null,

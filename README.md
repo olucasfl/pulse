@@ -71,4 +71,5 @@ src/proxy.ts         sessão e proteção de rotas
 ## Primeiro acesso e marca
 
 - Na primeira entrada o Pulse faz uma pesquisa curta (assuntos, hobbies, formatos, idioma, volume, o que evitar), liga as fontes certas e já coleta o conteúdo. Dá para pular (usa o padrão) e refazer em Conta. Requer `0007_onboarding.sql`.
+- A aba Comunidade tem o ranking "Mais comentados agora" (top 10; cada fonte mede de um jeito e é comparada só com ela mesma) e atualiza sozinha. Requer `0009_score.sql` (sem ela a aba abre, sem o ranking). X/Twitter não tem fonte: não há feed público nem API gratuita.
 - Marca em `public/brand` (SVGs claro/escuro/mono, com e sem título, ficha em `/brand`). Gerada por `scripts/make-brand.py` e `scripts/make-icons.cjs`.

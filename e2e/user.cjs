@@ -88,6 +88,12 @@ const step = async (name, fn) => {
     await page.getByRole("button", { name: "Adicionar" }).click();
     await page.waitForTimeout(1500);
     if (!/r\/fixture/.test(await page.textContent("body"))) throw new Error("fonte de comunidade não apareceu");
+    await page.getByPlaceholder(/Link, @canal/).fill(`${FX}/feeds/trends.xml`);
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    await page.locator("#kind").selectOption("community");
+    await page.getByRole("button", { name: "Adicionar" }).click();
+    await page.waitForTimeout(1500);
+    if (!/Google Trends Fixture/.test(await page.textContent("body"))) throw new Error("fonte de tendências não apareceu");
     await page.screenshot({ path: `${OUT}/02-fontes.png`, fullPage: true });
     const body = await page.textContent("body");
     if (!/Portal Fixture/.test(body)) throw new Error("fonte news não apareceu");
@@ -152,15 +158,32 @@ const step = async (name, fn) => {
     if (!main.includes("Discussão 1")) throw new Error("falta o post de comunidade");
     if (/submitted by|\[comments\]/.test(main)) throw new Error("rodapé do Reddit apareceu");
   });
-  await step("comunidade abre com ou sem o bloco Em alta agora", async () => {
+  await step("comunidade: top 10 com métrica, link certo e filtros", async () => {
     await page.goto(APP + "/comunidade");
     await page.getByRole("heading", { name: "O que o pessoal está falando" }).waitFor();
-    const bloco = await page.getByRole("heading", { name: "Em alta agora" }).count();
-    if (bloco) {
-      const n = await page.locator('section[aria-labelledby="em-alta"] article').count();
-      if (n < 1) throw new Error("bloco Em alta agora sem itens");
-    }
-    await page.screenshot({ path: `${OUT}/03c-comunidade.png`, fullPage: false });
+    await page.getByRole("heading", { name: "Mais comentados agora" }).waitFor();
+    const top = page.locator('section[aria-labelledby="top10"] ol > li');
+    const n = await top.count();
+    if (n < 3 || n > 10) throw new Error("top 10 com " + n + " itens");
+    if (!(await top.first().textContent()).includes("01")) throw new Error("ranking sem numeração");
+    const txt = await page.locator('section[aria-labelledby="top10"]').textContent();
+    if (!/1 mil\+ buscas/.test(txt) || !/200\+ buscas/.test(txt)) throw new Error("métrica do Google não apareceu: " + txt.slice(0, 300));
+    if (!/Cada fonte mede de um jeito/.test(txt)) throw new Error("falta o aviso de que cada fonte mede diferente");
+    // O link do Google Trends não pode abrir o XML do feed: vai para a 1ª notícia ou para uma busca.
+    const hrefs = await page.locator('section[aria-labelledby="top10"] a[href^="http"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+    if (hrefs.some((h) => /feeds\/trends\.xml/.test(h))) throw new Error("link abre o XML do feed: " + hrefs.join(" "));
+    if (!hrefs.some((h) => /\/materia\/1$/.test(h))) throw new Error("falta o link da 1ª notícia: " + hrefs.join(" "));
+    if (!hrefs.some((h) => /google\.com\/search\?q=assunto/.test(h))) throw new Error("falta o link de busca: " + hrefs.join(" "));
+    if (await page.locator('section[aria-labelledby="top10"] img').count()) throw new Error("cartão de comunidade não deveria ter imagem");
+    if (!(await page.locator("text=Ao vivo").count())) throw new Error("falta o indicador ao vivo");
+    // Idioma: abre em Português; as fontes de teste não têm idioma e aparecem em qualquer filtro.
+    const pt = page.getByRole("link", { name: "Português", exact: true });
+    if ((await pt.getAttribute("aria-current")) !== "true") throw new Error("Português deveria ser o padrão");
+    await page.getByRole("link", { name: "Mais recentes", exact: true }).click();
+    await page.waitForURL(/ordem=recentes/);
+    const first = await page.locator('section[aria-labelledby="conversas"] article h3').first().textContent();
+    if (!/Discussão|assunto/.test(first)) throw new Error("lista por mais recentes vazia: " + first);
+    await page.screenshot({ path: `${OUT}/03c-comunidade.png`, fullPage: true });
   });
   await step("feed tem notícias, podcasts e vídeos", async () => {
     await page.goto(APP + "/feed");
@@ -259,7 +282,7 @@ const step = async (name, fn) => {
     r = await tool("set_topic", { topic: "noticia 4", weight: 2 });
     const prefs = JSON.parse((await tool("list_preferences", {})).text);
     if (!prefs.assuntos.some((x) => x.assunto === "noticia 2") || !prefs.assuntos.some((x) => x.assunto === "noticia 4")) throw new Error("list_preferences: " + JSON.stringify(prefs));
-    const feed = JSON.parse(await feedText());
+    const feed = JSON.parse((await tool("get_feed", { limit: 30, type: "news" })).text);
     if (!feed[0].titulo.includes("Notícia 4")) throw new Error("assunto +2 não subiu o item: " + feed[0].titulo);
     // Aparece em Conta e dá para remover pela tela.
     await page.goto(APP + "/account");

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { affinityFromStates, pickBriefing, rank, storyCoverage, type ItemState } from "./rank";
 import { briefingMix, validateAnswers, type Answers } from "./onboarding";
 import { loadTopics } from "./topics";
+import { fixTrendsUrl, heatMap, metricLabel, topCommented } from "./community-rank";
 import type { FeedEntry } from "./types";
 
 /** Janela e limite por tipo: vídeos e podcasts saem de vez em quando e não podem perder a vaga para o fluxo de notícias. */
@@ -39,13 +40,14 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
     lang: r.sources?.lang ?? null,
     kind: r.kind,
     title: r.title,
-    url: r.url,
+    url: fixTrendsUrl(r.url, r.title),
     summary: r.summary,
     imageUrl: r.image_url,
     mediaUrl: r.media_url,
     embedId: r.embed_id,
     durationSec: r.duration_sec,
-    publishedAt: r.published_at,
+    // No banco local a data pode vir como Date: sempre devolvemos texto ISO.
+    publishedAt: new Date(r.published_at).toISOString(),
     liked: st?.liked ?? 0,
     saved: st?.saved ?? false,
     progressPct: st?.progressPct ?? 0,
@@ -194,4 +196,71 @@ export async function getTrending(db: SupabaseClient, now = new Date()): Promise
 export async function trendingSourceIds(db: SupabaseClient): Promise<string[]> {
   const { data } = await db.from("sources").select("id").eq("category", TRENDING_CATEGORY);
   return (data ?? []).map((s) => s.id as string);
+}
+
+export interface CommunityEntry extends FeedEntry {
+  score: number | null;
+  metric: string | null;
+  /** 0 a 1: calor dentro da própria fonte (alimenta a barra). */
+  heat: number;
+}
+
+export type CommunityLang = "pt" | "en" | "all";
+export type CommunityOrder = "comentados" | "recentes";
+
+/** Lê itens de comunidade com a coluna `score`; se a migração 0009 ainda não rodou, lê sem ela. */
+async function communityRows(db: SupabaseClient, ids: string[], since: string, limit: number): Promise<(Row & { score?: number | null })[]> {
+  const run = (cols: string) =>
+    db.from("items").select(cols).in("source_id", ids).eq("kind", "community").gte("published_at", since).order("published_at", { ascending: false }).limit(limit)
+      .overrideTypes<(Row & { score?: number | null })[], { merge: false }>();
+  const first = await run(COLUMNS + ", score");
+  if (!first.error) return first.data ?? [];
+  const second = await run(COLUMNS);
+  return second.data ?? [];
+}
+
+/**
+ * Aba Comunidade: o ranking "Mais comentados agora" (top 10, últimas 36 h, fontes Em alta + as que a pessoa assina)
+ * e a lista de conversas das fontes dela, por "mais comentados" ou "mais recentes".
+ */
+export async function getCommunity(
+  db: SupabaseClient,
+  userId: string,
+  opts: { lang?: CommunityLang; order?: CommunityOrder; now?: Date } = {},
+): Promise<{ top: CommunityEntry[]; list: CommunityEntry[]; hasScores: boolean }> {
+  const { lang = "pt", order = "comentados", now = new Date() } = opts;
+  const [{ data: subs }, { data: hot }] = await Promise.all([
+    db.from("user_sources").select("source_id").eq("user_id", userId),
+    db.from("sources").select("id").eq("category", TRENDING_CATEGORY),
+  ]);
+  const ids = [...new Set([...(subs ?? []).map((s) => s.source_id as string), ...(hot ?? []).map((s) => s.id as string)])];
+  if (ids.length === 0) return { top: [], list: [], hasScores: false };
+
+  const rows = await communityRows(db, ids, new Date(now.getTime() - 10 * 86_400_000).toISOString(), 300);
+  const states = await loadStates(db, userId);
+  const topWindow = now.getTime() - TRENDING_HOURS * 3_600_000;
+  // Fonte sem idioma definido (ex.: adicionada à mão) aparece em qualquer filtro.
+  const ok = (r: Row) => lang === "all" || !r.sources?.lang || r.sources.lang === lang;
+
+  const scored = rows.filter((r) => r.score != null && r.score > 0 && new Date(r.published_at).getTime() >= topWindow);
+  const heat = heatMap(scored.map((r) => ({ id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })));
+  const make = (r: Row & { score?: number | null }): CommunityEntry => ({
+    ...toEntry(r, states.get(r.id)),
+    score: r.score ?? null,
+    // YouTube em alta guarda "X comentários · Y visualizações" no fim do resumo (a coluna score só tem um número).
+    metric: /youtube/i.test(r.sources?.title ?? "") && r.summary?.includes(" · ") ? r.summary.split(" · ").slice(1).join(" · ") : metricLabel(r.sources?.title ?? "", r.score),
+    heat: heat.get(r.id) ?? 0,
+  });
+
+  const topRows = topCommented(
+    scored.filter(ok).map((r) => ({ r, id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })),
+    heat,
+  ).map((x) => x.r);
+  const topIds = new Set(topRows.map((r) => r.id));
+
+  const rest = rows.filter((r) => ok(r) && !topIds.has(r.id)).map(make);
+  const list = order === "recentes"
+    ? rest.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    : rest.sort((a, b) => b.heat - a.heat || b.publishedAt.localeCompare(a.publishedAt));
+  return { top: topRows.map(make), list, hasScores: rows.some((r) => r.score != null) };
 }

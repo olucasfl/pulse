@@ -18,6 +18,7 @@ const MAX_ITEMS_PER_SOURCE = 30;
 export const TRENDING_CATEGORY = "Em alta";
 
 export function toRows(source: SourceRow, feed: ParsedFeed) {
+  const withScore = feed.items.some((i) => i.score != null);
   return feed.items
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, MAX_ITEMS_PER_SOURCE)
@@ -33,7 +34,27 @@ export function toRows(source: SourceRow, feed: ParsedFeed) {
       embed_id: i.embedId,
       duration_sec: i.durationSec,
       published_at: i.publishedAt,
+      ...(withScore ? { score: i.score ?? null } : {}),
     }));
+}
+
+/** false depois que o banco recusa a coluna `score` (migração 0009 ainda não rodou): a coleta segue sem ela. */
+let scoreColumn = true;
+
+const withoutScore = (rows: ReturnType<typeof toRows>) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "score")) as (typeof rows)[number]);
+
+async function saveRows(db: SupabaseClient, rows: ReturnType<typeof toRows>) {
+  const scored = rows.some((r) => "score" in r);
+  // Itens com medida (Em alta, Hacker News) são atualizados a cada coleta; os demais só entram uma vez.
+  const useScore = scored && scoreColumn;
+  const opts = { onConflict: "source_id,guid", ignoreDuplicates: !useScore };
+  if (scored && !scoreColumn) rows = withoutScore(rows);
+  let { error } = await db.from("items").upsert(rows, opts);
+  if (error && scored && scoreColumn && /score/i.test(error.message)) {
+    scoreColumn = false;
+    ({ error } = await db.from("items").upsert(withoutScore(rows), { ...opts, ignoreDuplicates: true }));
+  }
+  if (error) throw new Error(error.message);
 }
 
 /** Notícias costumam vir sem capa no feed, mas a página tem uma (og:image). Só buscamos para o que ainda não tem. */
@@ -53,10 +74,7 @@ export async function ingestSource(db: SupabaseClient, source: SourceRow, timeou
     const feed = isTrendUrl(source.feed_url) ? await fetchTrendFeed(source.feed_url, timeoutMs) : parseFeed(await fetchText(source.feed_url, timeoutMs));
     const rows = toRows(source, feed);
     if (source.kind === "news" && rows.length) await addCovers(db, source, rows);
-    if (rows.length) {
-      const { error } = await db.from("items").upsert(rows, { onConflict: "source_id,guid", ignoreDuplicates: true });
-      if (error) throw new Error(error.message);
-    }
+    if (rows.length) await saveRows(db, rows);
     await db.from("sources").update({ last_fetched_at: new Date().toISOString(), last_error: null }).eq("id", source.id);
     return { id: source.id, ok: true as const, items: rows.length };
   } catch (e) {

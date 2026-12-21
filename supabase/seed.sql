@@ -142,6 +142,7 @@ insert into public.sources (kind, title, feed_url, category, lang, is_default) v
   ('community', 'Wikipédia: mais lidos do dia', 'trend:wikipedia-pt', 'Em alta', 'pt', false),
   ('community', 'Em alta no Bluesky', 'trend:bluesky', 'Em alta', 'en', false),
   ('community', 'Em alta no Mastodon', 'trend:mastodon', 'Em alta', 'en', false),
+  ('community', 'YouTube em alta no Brasil', 'trend:youtube-br', 'Em alta', 'pt', false),
   ('community', 'Em alta no Google (EUA)', 'https://trends.google.com/trending/rss?geo=US', 'Em alta', 'en', false),
   ('news', 'Google Notícias: inteligência artificial', 'https://news.google.com/rss/search?q=intelig%C3%AAncia+artificial&hl=pt-BR&gl=BR&ceid=BR:pt-419', 'IA', 'pt', false),
   ('news', 'Google Notícias: saúde', 'https://news.google.com/rss/search?q=sa%C3%BAde&hl=pt-BR&gl=BR&ceid=BR:pt-419', 'Saúde', 'pt', false),

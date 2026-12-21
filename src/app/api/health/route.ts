@@ -29,7 +29,7 @@ export async function GET() {
       db = "ok";
     } catch (e) {
       db = "erro";
-      problems.push(`Banco: ${(e as Error).message}. Confira se rodou as migrações 0001 a 0008 e o seed.`);
+      problems.push(`Banco: ${(e as Error).message}. Confira se rodou as migrações 0001 a 0009 e o seed.`);
     }
   }
 
