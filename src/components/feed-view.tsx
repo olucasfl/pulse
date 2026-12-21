@@ -2,7 +2,9 @@ import Link from "next/link";
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { backfillCovers } from "@/lib/ingest/run";
-import { ItemCard } from "@/components/item-card";
+import { Compact, Feature, Tile } from "@/components/cards";
+import { Empty } from "@/components/empty";
+import { ShelfSection } from "@/components/section";
 import { PageHeader } from "@/components/page-header";
 import { getRankedFeed } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -52,25 +54,58 @@ export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, la
     return s ? `${base}?${s}` : base;
   };
 
+  const news = kinds.length === 1 && kinds[0] === "news";
+  const [lead, ...rest] = items;
+  const side = rest.slice(0, 4);
+  const more = rest.slice(4);
+  const W = "w-[15.5rem] md:w-[19rem]";
+  const splitMedia = kinds.length === 2 && !kinds.includes("news") && kinds.includes("video") && tab === tabs[0].key;
+
   return (
-    <main className="mx-auto max-w-6xl">
+    <main className="mx-auto max-w-[90rem] pt-2">
       <PageHeader kicker={kicker(all.length)} title={title} sub={sub} />
       {before}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        {tabs.length > 1 && (
-          <nav aria-label="Filtrar por tipo" className="flex gap-2 overflow-x-auto pb-1">
-            {tabs.map((t) => <Link key={t.key} href={href(t.key, l)} className="chip" aria-current={tab === t.key}>{t.label}</Link>)}
+      <div className="mt-6 flex flex-wrap items-end justify-between gap-3 border-b border-ln">
+        {tabs.length > 1 ? (
+          <nav aria-label="Filtrar por tipo" className="tabs !border-0">
+            {tabs.map((t) => <Link key={t.key} href={href(t.key, l)} className="tab" aria-current={tab === t.key ? "page" : undefined}>{t.label}</Link>)}
           </nav>
-        )}
-        <nav aria-label="Filtrar por idioma" className="flex gap-2 overflow-x-auto pb-1">
-          {LANGS.map((x) => <Link key={x.key} href={href(tab, x.key)} className="chip" aria-current={l === x.key}>{x.label}</Link>)}
+        ) : <span />}
+        <nav aria-label="Filtrar por idioma" className="seg mb-2">
+          {LANGS.map((x) => <Link key={x.key} href={href(tab, x.key)} aria-current={l === x.key}>{x.label}</Link>)}
         </nav>
       </div>
       {items.length === 0 ? (
-        <p className="mt-12 rounded-3xl border border-dashed border-ln p-10 text-center text-mu">{empty} <Link href="/sources" className="font-semibold text-tx underline underline-offset-4">Ajustar minhas fontes</Link>.</p>
+        <div className="mt-8"><Empty title={empty} action={<Link href="/sources" className="btn-ghost">Ajustar minhas fontes</Link>}>Ligue mais fontes ou troque o filtro.</Empty></div>
+      ) : news ? (
+        <>
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <Feature item={lead} tall priority />
+            <div className="surface flex flex-col divide-y divide-ln p-3">
+              {side.map((i) => <div key={i.id} className="py-2 first:pt-0 last:pb-0"><Compact item={i} /></div>)}
+            </div>
+          </div>
+          {more.length > 0 && (
+            <div className="mt-10 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {more.map((i) => <Tile key={i.id} item={i} />)}
+            </div>
+          )}
+        </>
+      ) : splitMedia ? (
+        <>
+          <div className="mt-6"><Feature item={lead} tall priority /></div>
+          {(["video", "podcast"] as const).map((k) => {
+            const list = rest.filter((i) => i.kind === k);
+            return list.length ? (
+              <ShelfSection key={k} title={k === "video" ? "Vídeos" : "Podcasts"} href={href(k, l)} sub={k === "video" ? "Dos canais que você acompanha." : "Episódios novos."}>
+                {list.map((i) => <Tile key={i.id} item={i} className={W} />)}
+              </ShelfSection>
+            ) : null;
+          })}
+        </>
       ) : (
-        <div className="mt-6 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((i) => <ItemCard key={i.id} item={i} />)}
+        <div className="mt-6 grid gap-x-5 gap-y-9 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {items.map((i, n) => <Tile key={i.id} item={i} priority={n < 4} />)}
         </div>
       )}
     </main>
