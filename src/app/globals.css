@@ -195,3 +195,8 @@ button, a, summary { cursor: pointer; }
 .btn-light:active { transform: scale(.97); }
 .btn-glass { display: inline-flex; min-height: 2.9rem; align-items: center; justify-content: center; border-radius: 999px; padding: 0 1.4rem; font-weight: 600; color: #fff; background: rgb(255 255 255 / .14); border: 1px solid rgb(255 255 255 / .28); backdrop-filter: blur(10px); transition: background .2s, transform .3s var(--e1); }
 .btn-glass:hover { background: rgb(255 255 255 / .26); transform: scale(1.03); }
+
+/* Barra fina de progresso no topo: aparece no clique, antes da tela nova chegar. */
+.top-bar { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; background: var(--ac); transform-origin: left; animation: top-bar 1.6s var(--e1) forwards; }
+@keyframes top-bar { 0% { transform: scaleX(0); } 30% { transform: scaleX(.55); } 100% { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .top-bar { animation: none; transform: scaleX(.6); } }

@@ -19,7 +19,9 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
+  // getClaims confere a assinatura do token localmente (chaves públicas em cache) e só vai à rede se precisar.
+  const { data: claims } = await supabase.auth.getClaims();
+  const data = { user: claims?.claims?.sub ? { id: claims.claims.sub } : null };
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
 

@@ -1,9 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { createLocalClient } from "@/lib/local/client";
 import { isLocalMode, LOCAL_COOKIE } from "@/lib/local/mode";
 
-export async function createClient() {
+/** Um cliente por requisição: layout e página compartilham a mesma conferência de login (antes eram 3 idas ao Supabase). */
+export const createClient = cache(async () => {
   const store = await cookies();
 
   if (isLocalMode()) {
@@ -17,7 +19,7 @@ export async function createClient() {
     );
   }
 
-  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll: () => store.getAll(),
       setAll(list) {
@@ -29,4 +31,15 @@ export async function createClient() {
       },
     },
   });
-}
+
+  // getUser() sem argumento é lembrado durante a requisição; entrar, sair ou mudar o usuário esquece.
+  const auth = client.auth;
+  const getUser = auth.getUser.bind(auth);
+  let cached: ReturnType<typeof getUser> | undefined;
+  auth.getUser = (jwt?: string) => (jwt ? getUser(jwt) : (cached ??= getUser()));
+  for (const name of ["signInWithPassword", "signUp", "signOut", "signInAnonymously", "updateUser", "exchangeCodeForSession", "verifyOtp", "setSession"] as const) {
+    const orig = (auth[name] as (...a: unknown[]) => unknown).bind(auth);
+    (auth as unknown as Record<string, unknown>)[name] = (...a: unknown[]) => { cached = undefined; return orig(...a); };
+  }
+  return client;
+});

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { signOut } from "@/lib/actions";
 import { clearOfflineData } from "@/lib/offline";
@@ -27,14 +28,22 @@ function Icon({ d }: { d: string }) {
 
 export function Nav({ name }: { name: string }) {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  // Clique registrado na hora: o item acende e a barra aparece enquanto a tela nova carrega.
+  const [going, setGoing] = useState<{ href: string; from: string } | null>(null);
+  const pending = going && going.from === path ? going.href : null;
+  const active = (href: string) => {
+    const at = pending ?? path;
+    return href === "/" ? at === "/" : at.startsWith(href);
+  };
+  const go = (href: string) => () => { if (!(href === "/" ? path === "/" : path.startsWith(href) && path === href)) setGoing({ href, from: path }); };
   const initial = (name.trim().charAt(0) || "P").toUpperCase();
   return (
     <>
+      {pending && <div role="progressbar" aria-label="Carregando a tela" className="top-bar" />}
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-ln bg-bg p-4 md:flex">
         <div className="px-3 pb-6 pt-1"><Logo className="text-xl" /></div>
         {ITEMS.map((i) => (
-          <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
+          <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined}
             className={`group flex min-h-11 items-center gap-3 rounded-full px-4 transition-[background,color,transform] duration-300 ease-[var(--e1)] active:scale-[.98] ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu hover:bg-sf2 hover:text-tx"}`}>
             <span className="transition-transform duration-300 ease-[var(--e1)] group-hover:scale-110"><Icon d={i.d} /></span>
             {i.label}
@@ -50,7 +59,7 @@ export function Nav({ name }: { name: string }) {
       </aside>
       <nav aria-label="Navegação principal" className="glass fixed inset-x-3 bottom-3 z-20 flex rounded-[1.6rem] border border-ln p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
         {ITEMS.filter((i) => !i.desktopOnly).map((i) => (
-          <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
+          <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[11px] transition-[background,color] duration-300 ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu"}`}>
             <Icon d={i.d} />
             {i.short ?? i.label}
