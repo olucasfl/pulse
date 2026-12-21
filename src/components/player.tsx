@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { markOpened, setProgress } from "@/lib/actions";
+import { markOpened, setLike, setProgress, setSaved } from "@/lib/actions";
 import type { FeedEntry } from "@/lib/types";
 
 type Mode = "full" | "mini";
@@ -14,33 +14,114 @@ export const usePlayer = () => useContext(PlayerCtx);
 
 const originLabel = (i: FeedEntry) => (i.kind === "video" ? "Abrir no YouTube" : i.kind === "podcast" ? "Abrir no site do podcast" : "Abrir no site");
 
+const posKey = (id: string) => `pulse:pos:${id}`;
+const readPos = (id: string): number => {
+  try { return Number(localStorage.getItem(posKey(id))) || 0; } catch { return 0; }
+};
+const writePos = (id: string, sec: number) => {
+  try { localStorage.setItem(posKey(id), String(Math.floor(sec))); } catch { /* sem armazenamento: só o servidor guarda */ }
+};
+
+/** Onde retomar: o segundo exato guardado no aparelho, ou a porcentagem do servidor. Perto do fim recomeça. */
+function startAt(item: FeedEntry): number {
+  const local = readPos(item.id);
+  const dur = item.durationSec ?? 0;
+  const sec = local > 5 ? local : dur && item.progressPct > 1 ? (item.progressPct / 100) * dur : 0;
+  if (item.progressPct >= 95 || (dur && sec > dur - 10)) return 0;
+  return sec > 5 ? Math.floor(sec) : 0;
+}
+
+const Ico = ({ d, fill = false, size = 20 }: { d: string; fill?: boolean; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+);
+const D = {
+  down: "M6 9l6 6 6-6", up: "M6 15l6-6 6 6", x: "M6 6l12 12M18 6L6 18",
+  up1: "M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7",
+  down1: "M7 13V4H4v9zM7 13l4 7a2 2 0 0 0 2-2v-4h6a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 17.8 4H7",
+  save: "M6 4h12v17l-6-4-6 4z", ext: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  play: "M8 5v14l11-7z", pause: "M8 5h3v14H8zM13 5h3v14h-3z",
+};
+
+const btn = "grid size-11 shrink-0 place-items-center rounded-xl border border-ln text-mu transition-[background,color,transform] hover:bg-sf2 active:scale-90";
+const btnOn = "border-ac2 bg-sf2 text-ac2";
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<FeedEntry | null>(null);
   const [mode, setMode] = useState<Mode>("full");
+  const [liked, setLiked] = useState<-1 | 0 | 1>(0);
+  const [saved, setSavedState] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [pct, setPct] = useState(0);
+  const [start, setStart] = useState(0);
   const audio = useRef<HTMLAudioElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const cur = useRef({ id: "", sec: 0, dur: 0 });
   const lastSaved = useRef(0);
 
+  const flush = useCallback((final: boolean) => {
+    const { id, sec, dur } = cur.current;
+    if (!id || !dur) return;
+    writePos(id, sec);
+    void setProgress(id, (sec / dur) * 100, final);
+  }, []);
+
   const open = useCallback((next: FeedEntry) => {
+    if (cur.current.id && cur.current.id !== next.id) flush(true);
+    cur.current = { id: next.id, sec: 0, dur: next.durationSec ?? 0 };
     setItem(next);
+    setLiked(next.liked);
+    setSavedState(next.saved);
+    setPlaying(false);
+    setPct(next.progressPct);
+    setStart(startAt(next));
     setMode("full");
     void markOpened(next.id);
-  }, []);
+  }, [flush]);
+
+  const close = useCallback(() => {
+    flush(true);
+    cur.current = { id: "", sec: 0, dur: 0 };
+    setItem(null);
+  }, [flush]);
 
   useEffect(() => {
     if (!item) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMode("mini");
+    const onHide = () => flush(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [item]);
+    window.addEventListener("pagehide", onHide);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pagehide", onHide); };
+  }, [item, flush]);
 
-  const saveProgress = (final = false) => {
-    const el = audio.current;
-    if (!item || !el || !el.duration) return;
+  const tick = useCallback((sec: number, dur: number) => {
+    if (!cur.current.id || !dur) return;
+    cur.current.sec = sec;
+    cur.current.dur = dur;
+    setPct((sec / dur) * 100);
     const now = Date.now();
-    if (!final && now - lastSaved.current < 15_000) return;
-    lastSaved.current = now;
-    void setProgress(item.id, (el.currentTime / el.duration) * 100);
-  };
+    if (now - lastSaved.current >= 15_000) { lastSaved.current = now; flush(false); }
+  }, [flush]);
+
+  // Vídeo: o player do YouTube avisa a posição por mensagens (enablejsapi).
+  useEffect(() => {
+    if (!item?.embedId) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || typeof e.data !== "string") return;
+      let m: { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number } | number };
+      try { m = JSON.parse(e.data); } catch { return; }
+      const info = typeof m.info === "object" ? m.info : undefined;
+      if (m.event === "infoDelivery" && info) {
+        if (info.currentTime != null) tick(info.currentTime, info.duration || cur.current.dur);
+        if (info.duration) cur.current.dur = info.duration;
+        if (info.playerState != null) {
+          setPlaying(info.playerState === 1);
+          if (info.playerState === 2 || info.playerState === 0) flush(true);
+        }
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [item, tick, flush]);
 
   // Controles na tela de bloqueio / fones / teclado de mídia (só vale para podcast, que é áudio nosso).
   useEffect(() => {
@@ -64,106 +145,121 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, [item]);
 
+  const react = (v: -1 | 1) => {
+    if (!item) return;
+    const next = liked === v ? 0 : v;
+    setLiked(next);
+    void setLike(item.id, next);
+  };
+  const toggleSave = () => {
+    if (!item) return;
+    setSavedState(!saved);
+    void setSaved(item.id, !saved);
+  };
+  const togglePlay = () => {
+    const a = audio.current;
+    if (!a) return;
+    if (a.paused) void a.play(); else a.pause();
+  };
+
   const isAudio = !!item?.mediaUrl;
   const isVideo = !!item?.embedId;
+  const full = mode === "full";
 
   return (
     <PlayerCtx.Provider value={{ open }}>
       {children}
       {item && (
-        <>
-          {/* O elemento fica montado nos dois modos: minimizar não interrompe o som. */}
-          <div
-            className={
-              mode === "full"
-                ? "fixed inset-0 z-40 overflow-y-auto bg-bg"
-                : "fixed inset-x-0 bottom-16 z-30 px-3 md:bottom-4 md:left-60"
-            }
-          >
-            {mode === "full" ? (
-              <div className="mx-auto max-w-2xl px-4 pb-10 pt-3">
-                <div className="flex min-h-12 items-center gap-2">
-                  <button aria-label="Minimizar player" onClick={() => setMode("mini")} className="grid size-11 place-items-center rounded-xl border border-ln text-mu hover:bg-sf2">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-                  </button>
-                  <div className="flex-1 text-center font-mono text-[11px] uppercase tracking-wider text-mu">Tocando agora</div>
-                  <button aria-label="Fechar player" onClick={() => setItem(null)} className="grid size-11 place-items-center rounded-xl border border-ln text-mu hover:bg-sf2">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                  </button>
-                </div>
-                {isVideo && (
-                  <div className="mt-2 aspect-video overflow-hidden rounded-xl bg-black">
-                    <iframe
-                      title={item.title}
-                      src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0`}
-                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                      allowFullScreen
-                      className="size-full border-0"
-                    />
-                  </div>
-                )}
-                {!isVideo && item.imageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.imageUrl} alt="" className="mx-auto mt-2 aspect-square w-full max-w-xs rounded-xl object-cover" />
-                )}
-                <p className="mt-5 font-mono text-[11px] uppercase tracking-wider text-mu">{item.sourceTitle}</p>
-                <h2 className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{item.title}</h2>
-                {item.summary && <p className="mt-3 text-sm text-mu">{item.summary}</p>}
-              </div>
-            ) : (
-              <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-ln bg-bg2 p-2.5 ">
-                <button onClick={() => setMode("full")} aria-label="Abrir player em tela cheia" className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {item.imageUrl ? <img src={item.imageUrl} alt="" className="size-12 rounded-lg object-cover" /> : <span className="size-12 rounded-lg bg-sf2" />}
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{item.title}</span>
-                    <span className="block truncate text-xs text-mu">{item.sourceTitle}</span>
-                  </span>
-                </button>
-                <button aria-label="Expandir" onClick={() => setMode("full")} className="grid size-11 place-items-center rounded-xl border border-ln text-mu hover:bg-sf2">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15l6-6 6 6" /></svg>
-                </button>
-                <button aria-label="Fechar player" onClick={() => setItem(null)} className="grid size-11 place-items-center rounded-xl border border-ln text-mu hover:bg-sf2">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
+        /* Uma só árvore nos dois modos: o vídeo/áudio continua tocando ao minimizar e ao navegar. */
+        <div className={full ? "stage-page fixed inset-0 z-40 overflow-y-auto bg-bg" : "mini fixed inset-x-3 bottom-[5.5rem] z-30 md:inset-x-auto md:bottom-6 md:right-6 md:w-[25rem]"}>
+          <div className={full ? "mx-auto max-w-3xl px-4 pb-12 pt-3" : "overflow-hidden rounded-2xl border border-ln bg-bg2 shadow-[0_24px_60px_-20px_rgb(0_0_0/.55)]"}>
+            {full && (
+              <div className="flex min-h-12 items-center gap-2">
+                <button aria-label="Minimizar player" onClick={() => setMode("mini")} className={btn}><Ico d={D.down} /></button>
+                <div className="flex-1 text-center font-mono text-[11px] uppercase tracking-wider text-mu">Tocando agora</div>
+                <button aria-label="Fechar player" onClick={close} className={btn}><Ico d={D.x} size={18} /></button>
               </div>
             )}
-            {isAudio && (
-              <div className={mode === "full" ? "mx-auto max-w-2xl px-4" : "hidden"}>
-                <audio
-                  ref={audio}
+            {isVideo && (
+              <div className={`aspect-video overflow-hidden bg-black ${full ? "mt-2 rounded-2xl" : ""}`}>
+                <iframe
+                  ref={frame}
                   key={item.id}
-                  src={item.mediaUrl!}
-                  controls
-                  autoPlay
-                  preload="metadata"
-                  className="mt-4 w-full"
-                  onTimeUpdate={() => saveProgress()}
-                  onPause={() => saveProgress(true)}
-                  onEnded={() => saveProgress(true)}
+                  title={item.title}
+                  src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}`}
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
+                  className="size-full border-0"
                 />
               </div>
             )}
-            {mode === "full" && (
-              <div className="mx-auto mt-5 max-w-2xl px-4">
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ln bg-sf p-4">
-                  <div className="min-w-44 flex-1">
-                    <p className="font-semibold">Não carregou ou não toca?</p>
-                    <p className="text-xs text-mu">Abra direto na fonte. No celular abre o app; no computador, o site.</p>
-                  </div>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
-                    {originLabel(item)}
+            {!isVideo && full && item.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.imageUrl} alt="" className="mx-auto mt-2 aspect-square w-full max-w-xs rounded-2xl object-cover" />
+            )}
+
+            {isAudio && (
+              <audio
+                ref={audio}
+                key={item.id}
+                src={item.mediaUrl!}
+                controls={full}
+                autoPlay
+                preload="metadata"
+                className={full ? "mt-4 w-full" : "hidden"}
+                onLoadedMetadata={(e) => {
+                  const a = e.currentTarget;
+                  cur.current.dur = a.duration || cur.current.dur;
+                  if (start > 0 && start < a.duration - 10) a.currentTime = start;
+                }}
+                onTimeUpdate={(e) => tick(e.currentTarget.currentTime, e.currentTarget.duration)}
+                onPlay={() => setPlaying(true)}
+                onPause={() => { setPlaying(false); flush(true); }}
+                onEnded={() => { setPlaying(false); flush(true); }}
+              />
+            )}
+
+            {full ? (
+              <>
+                <p className="mt-5 font-mono text-[11px] uppercase tracking-wider text-mu">{item.sourceTitle}</p>
+                <h2 className="mt-1 text-2xl font-semibold leading-tight tracking-tight md:text-3xl">{item.title}</h2>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <button onClick={() => react(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${btn} ${liked === 1 ? btnOn : ""}`}><Ico d={D.up1} fill={liked === 1} /></button>
+                  <button onClick={() => react(-1)} aria-label="Não quero ver algo assim" aria-pressed={liked === -1} className={`${btn} ${liked === -1 ? btnOn : ""}`}><Ico d={D.down1} fill={liked === -1} /></button>
+                  <button onClick={toggleSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${btn} ${saved ? btnOn : ""}`}><Ico d={D.save} fill={saved} /></button>
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-ln px-4 text-sm font-semibold text-mu hover:bg-sf2">
+                    {originLabel(item)} <Ico d={D.ext} size={16} />
                   </a>
-                  {item.kind === "podcast" && (
-                    <a href={`https://open.spotify.com/search/${encodeURIComponent(`${item.sourceTitle} ${item.title}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
-                      Procurar no Spotify
-                    </a>
-                  )}
                 </div>
-              </div>
+                {item.summary && <p className="mt-5 text-sm leading-relaxed text-mu">{item.summary}</p>}
+                {item.kind === "podcast" && (
+                  <a href={`https://open.spotify.com/search/${encodeURIComponent(`${item.sourceTitle} ${item.title}`)}`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-ln px-4 text-sm font-semibold text-mu hover:bg-sf2">
+                    Procurar no Spotify
+                  </a>
+                )}
+                {pct > 1 && <p className="mt-5 font-mono text-[11px] text-mu">Você parou em {Math.round(pct)}%. O Pulse guarda o ponto e continua de lá na próxima vez.</p>}
+              </>
+            ) : (
+              <>
+                <div className="h-1 bg-sf2" aria-hidden><div className="h-full bg-ac transition-[width] duration-500" style={{ width: `${Math.min(100, pct)}%` }} /></div>
+                <div className="flex items-center gap-1.5 p-2">
+                  {isAudio && (
+                    <button aria-label={playing ? "Pausar" : "Tocar"} onClick={togglePlay} className={`${btn} bg-tx text-bg hover:bg-tx`}><Ico d={playing ? D.pause : D.play} fill /></button>
+                  )}
+                  <button onClick={() => setMode("full")} aria-label="Abrir player em tela cheia" className="min-w-0 flex-1 px-1.5 text-left">
+                    <span className="block truncate text-sm font-semibold">{item.title}</span>
+                    <span className="block truncate text-xs text-mu">{item.sourceTitle}</span>
+                  </button>
+                  <button onClick={() => react(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${btn} hidden sm:grid ${liked === 1 ? btnOn : ""}`}><Ico d={D.up1} fill={liked === 1} size={18} /></button>
+                  <button onClick={toggleSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${btn} ${saved ? btnOn : ""}`}><Ico d={D.save} fill={saved} size={18} /></button>
+                  <button aria-label="Expandir" onClick={() => setMode("full")} className={btn}><Ico d={D.up} size={18} /></button>
+                  <button aria-label="Fechar player" onClick={close} className={btn}><Ico d={D.x} size={18} /></button>
+                </div>
+              </>
             )}
           </div>
-        </>
+        </div>
       )}
     </PlayerCtx.Provider>
   );
