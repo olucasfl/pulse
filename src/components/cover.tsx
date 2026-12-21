@@ -5,6 +5,7 @@ const KIND_ICON = {
   video: "M9 7l9 5-9 5z",
   podcast: "M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v3",
   news: "M5 6h14M5 11h14M5 16h9",
+  community: "M5 5h14v10H9l-4 4z",
 } as const;
 
 /** Imagem da fonte, ou uma capa gerada quando a fonte não manda imagem. */

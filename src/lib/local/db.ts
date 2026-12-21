@@ -44,8 +44,8 @@ async function init(): Promise<PGlite> {
   }
   await db.exec("grant all on all tables in schema public to authenticated; grant select on all tables in schema public to anon;");
 
-  const { rows } = await db.query<{ n: number }>("select count(*)::int n from public.sources");
-  if (rows[0].n === 0) await db.exec(readFileSync(join(process.cwd(), "supabase", "seed.sql"), "utf8"));
+  // O seed é idempotente (upsert por endereço): rodar a cada início traz o catálogo novo para bancos antigos.
+  await db.exec(readFileSync(join(process.cwd(), "supabase", "seed.sql"), "utf8"));
   return db;
 }
 

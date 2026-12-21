@@ -8,6 +8,7 @@ const TYPES = [
   { key: "video", label: "Vídeos" },
   { key: "podcast", label: "Podcasts" },
   { key: "news", label: "Notícias" },
+  { key: "community", label: "Comunidade" },
 ] as const;
 
 export default async function FeedPage({ searchParams }: PageProps<"/feed">) {

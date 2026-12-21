@@ -6,7 +6,7 @@ const API = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
 
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast" } as const;
+const LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Comunidade" } as const;
 
 export function formatItem(e: FeedEntry): string {
   const lines = [`<i>${LABEL[e.kind]}</i>`, `<b>${escapeHtml(e.title)}</b>`, escapeHtml(e.sourceTitle)];

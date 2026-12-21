@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
 import { resolveSource } from "./ingest/resolve";
+import { inferKind } from "./ingest/community";
 import { ingestAll, ingestSource } from "./ingest/run";
 import { isLocalMode } from "./local/mode";
 import { randomBytes } from "node:crypto";
@@ -74,18 +75,19 @@ export async function addSource(_: string | null, fd: FormData): Promise<string 
   const { db, user } = await requireUser();
   try {
     const { feedUrl, feed } = await resolveSource(text(fd, "url"));
+    const kind = inferKind(feedUrl, feed.kind, text(fd, "kind"));
     const { data: existing } = await db.from("sources").select("id").eq("feed_url", feedUrl).maybeSingle();
     let id = existing?.id as string | undefined;
     if (!id) {
       const { data, error } = await db
         .from("sources")
-        .insert({ kind: feed.kind, title: feed.title || new URL(feedUrl).hostname, feed_url: feedUrl, site_url: feed.siteUrl, created_by: user.id })
+        .insert({ kind, title: feed.title || new URL(feedUrl).hostname, feed_url: feedUrl, site_url: feed.siteUrl, created_by: user.id })
         .select("id")
         .single();
       if (error) return error.message;
       id = data.id as string;
       // Primeira coleta já aqui, para a fonte nova aparecer no feed na hora.
-      await ingestSource(createAdminClient(), { id, kind: feed.kind, feed_url: feedUrl });
+      await ingestSource(createAdminClient(), { id, kind, feed_url: feedUrl });
     }
     await db.from("user_sources").upsert({ user_id: user.id, source_id: id }, { onConflict: "user_id,source_id" });
   } catch (e) {
@@ -99,6 +101,29 @@ export async function setSubscribed(sourceId: string, on: boolean) {
   const { db, user } = await requireUser();
   if (on) await db.from("user_sources").upsert({ user_id: user.id, source_id: sourceId }, { onConflict: "user_id,source_id" });
   else await db.from("user_sources").delete().eq("user_id", user.id).eq("source_id", sourceId);
+  revalidatePath("/", "layout");
+}
+
+/** Liga ou desliga várias fontes de uma vez (ex.: tudo o que o filtro atual mostra). */
+export async function setManySubscribed(sourceIds: string[], on: boolean) {
+  const { db, user } = await requireUser();
+  const ids = sourceIds.slice(0, 500);
+  if (ids.length === 0) return;
+  if (on) await db.from("user_sources").upsert(ids.map((source_id) => ({ user_id: user.id, source_id })), { onConflict: "user_id,source_id" });
+  else await db.from("user_sources").delete().eq("user_id", user.id).in("source_id", ids);
+  revalidatePath("/", "layout");
+}
+
+/** Remove uma fonte que a própria pessoa adicionou. Se mais alguém assina, só deixa de assinar. */
+export async function removeCustomSource(sourceId: string) {
+  const { db, user } = await requireUser();
+  const { data: src } = await db.from("sources").select("id, created_by").eq("id", sourceId).maybeSingle();
+  await db.from("user_sources").delete().eq("user_id", user.id).eq("source_id", sourceId);
+  if (src && src.created_by === user.id) {
+    const admin = createAdminClient();
+    const { count } = await admin.from("user_sources").select("user_id", { count: "exact", head: true }).eq("source_id", sourceId);
+    if (!count) await admin.from("sources").delete().eq("id", sourceId);
+  }
   revalidatePath("/", "layout");
 }
 

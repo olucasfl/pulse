@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchText } from "./fetch";
 import { parseFeed } from "./rss";
-import type { ParsedFeed } from "./types";
+import type { ItemKind, ParsedFeed } from "./types";
+import { cleanCommunitySummary } from "./community";
 
 export interface SourceRow {
   id: string;
-  kind: "news" | "video" | "podcast";
+  kind: ItemKind;
   feed_url: string;
 }
 
@@ -21,7 +22,7 @@ export function toRows(source: SourceRow, feed: ParsedFeed) {
       guid: i.guid,
       title: i.title,
       url: i.url,
-      summary: i.summary,
+      summary: source.kind === "community" ? cleanCommunitySummary(i.summary) : i.summary,
       image_url: i.imageUrl,
       media_url: i.mediaUrl,
       embed_id: i.embedId,
@@ -49,7 +50,12 @@ export async function ingestSource(db: SupabaseClient, source: SourceRow) {
 
 /** Coleta todas as fontes, poucas por vez para não estourar o tempo da função. */
 export async function ingestAll(db: SupabaseClient, concurrency = 5) {
-  const { data, error } = await db.from("sources").select("id, kind, feed_url");
+  // O catálogo é grande: só coletamos as fontes que alguém realmente assina.
+  const { data: subs, error: subsError } = await db.from("user_sources").select("source_id");
+  if (subsError) throw new Error(subsError.message);
+  const ids = [...new Set((subs ?? []).map((s) => s.source_id as string))];
+  if (ids.length === 0) return [] as Awaited<ReturnType<typeof ingestSource>>[];
+  const { data, error } = await db.from("sources").select("id, kind, feed_url").in("id", ids);
   if (error) throw new Error(error.message);
   const queue = [...(data as SourceRow[])];
   const results: Awaited<ReturnType<typeof ingestSource>>[] = [];

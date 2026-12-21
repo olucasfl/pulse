@@ -45,7 +45,12 @@ const step = async (name, fn) => {
       await page.getByRole("button", { name: "Adicionar" }).click();
       await page.waitForTimeout(1500);
     }
-    await page.screenshot({ path: `${OUT}/02-fontes.png` });
+    await page.getByPlaceholder(/https/).fill(`${FX}/feeds/comm.xml`);
+    await page.locator("#kind").selectOption("community");
+    await page.getByRole("button", { name: "Adicionar" }).click();
+    await page.waitForTimeout(1500);
+    if (!/r\/fixture/.test(await page.textContent("body"))) throw new Error("fonte de comunidade não apareceu");
+    await page.screenshot({ path: `${OUT}/02-fontes.png`, fullPage: true });
     const body = await page.textContent("body");
     if (!/Portal Fixture/.test(body)) throw new Error("fonte news não apareceu");
     if (!/Podcast Fixture/.test(body)) throw new Error("fonte podcast não apareceu");
@@ -58,11 +63,67 @@ const step = async (name, fn) => {
     const body = await page.textContent("body");
     if (!/Notícia 1/.test(body)) throw new Error("itens não chegaram: " + body.slice(0, 200));
   });
+  await step("catálogo: busca, desativar e ativar persistem", async () => {
+    await page.goto(APP + "/sources");
+    const total = await page.getByRole("switch").count();
+    if (total < 20) throw new Error("catálogo pequeno demais: " + total);
+    await page.getByLabel("Buscar fontes").fill("tecnoblog");
+    const sw = page.getByRole("switch", { name: "Tecnoblog" });
+    await sw.waitFor();
+    if ((await page.getByRole("switch").count()) !== 1) throw new Error("busca não filtrou");
+    if ((await sw.getAttribute("aria-checked")) !== "true") throw new Error("Tecnoblog deveria vir ligada");
+    await sw.click();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await page.getByLabel("Buscar fontes").fill("tecnoblog");
+    if ((await page.getByRole("switch", { name: "Tecnoblog" }).getAttribute("aria-checked")) !== "false") throw new Error("desligar não persistiu");
+    await page.getByRole("switch", { name: "Tecnoblog" }).click();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await page.getByLabel("Buscar fontes").fill("tecnoblog");
+    if ((await page.getByRole("switch", { name: "Tecnoblog" }).getAttribute("aria-checked")) !== "true") throw new Error("ligar não persistiu");
+    await page.getByLabel("Buscar fontes").fill("zzzz-nada");
+    if (!(await page.textContent("main")).includes("Nenhuma fonte")) throw new Error("sem estado vazio");
+  });
+  await step("catálogo: filtros e ativar/desativar em massa", async () => {
+    await page.goto(APP + "/sources");
+    await page.getByRole("button", { name: "Comunidade", exact: true }).click();
+    await page.getByLabel("Idioma").selectOption("pt");
+    const n = await page.getByRole("switch").count();
+    if (n < 3) throw new Error("poucas fontes de comunidade em português: " + n);
+    const before = Number(/(\d+) de \d+ ativas/.exec(await page.textContent("main"))[1]);
+    await page.getByRole("button", { name: /^Ativar as \d+/ }).click();
+    await page.waitForTimeout(1500);
+    const mid = Number(/(\d+) de \d+ ativas/.exec(await page.textContent("main"))[1]);
+    if (mid <= before) throw new Error(`ativar em massa não somou (${before} -> ${mid})`);
+    await page.getByRole("button", { name: /^Desativar as \d+/ }).click();
+    await page.waitForTimeout(1500);
+    await page.reload();
+    const after = Number(/(\d+) de \d+ ativas/.exec(await page.textContent("main"))[1]);
+    if (after >= mid) throw new Error("desativar em massa não persistiu");
+    await page.screenshot({ path: `${OUT}/02b-catalogo.png`, fullPage: true });
+  });
+  await step("comunidade no feed, sem rodapé do Reddit", async () => {
+    await page.goto(APP + "/feed");
+    await page.getByRole("link", { name: "Comunidade", exact: true }).click();
+    await page.waitForURL(/type=community/);
+    await page.waitForTimeout(800);
+    const main = await page.textContent("main");
+    if (!main.includes("Discussão 1")) throw new Error("falta o post de comunidade");
+    if (/submitted by|\[comments\]/.test(main)) throw new Error("rodapé do Reddit apareceu");
+  });
   await step("feed tem notícias, podcasts e vídeos", async () => {
     await page.goto(APP + "/feed");
     const body = await page.textContent("body");
     for (const t of ["Notícia 1", "Episódio 1", "Vídeo 1"]) if (!body.includes(t)) throw new Error("falta " + t);
     await page.screenshot({ path: `${OUT}/03-feed.png`, fullPage: true });
+  });
+  await step("remover fonte própria tira os itens dela", async () => {
+    await page.goto(APP + "/sources");
+    await page.getByRole("button", { name: /^Remover r\/fixture/ }).click();
+    await page.waitForTimeout(1500);
+    await page.goto(APP + "/feed?type=community");
+    if ((await page.textContent("main")).includes("Discussão 1")) throw new Error("itens da fonte removida continuam no feed");
   });
   await step("filtro de tipo", async () => {
     await page.goto(APP + "/feed");

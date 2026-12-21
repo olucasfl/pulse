@@ -39,7 +39,7 @@ export default async function HomePage() {
   const [hero, ...restBriefing] = briefing;
   const used = new Set(briefing.map((b) => b.id));
   const resume = feed.filter((f) => f.progressPct > 0 && f.progressPct < 100);
-  const by = (kind: "video" | "podcast" | "news") => feed.filter((f) => f.kind === kind && !used.has(f.id)).slice(0, 10);
+  const by = (kind: "video" | "podcast" | "news" | "community") => feed.filter((f) => f.kind === kind && !used.has(f.id)).slice(0, 10);
 
   return (
     <main className="mx-auto max-w-7xl">
@@ -54,7 +54,7 @@ export default async function HomePage() {
           {resume.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
         </RowSection>
       )}
-      {([["video", "Vídeos para hoje"], ["podcast", "Podcasts"], ["news", "Notícias"]] as const).map(([kind, title]) => {
+      {([["community", "O que estão falando"], ["video", "Vídeos para hoje"], ["podcast", "Podcasts"], ["news", "Notícias"]] as const).map(([kind, title]) => {
         const items = by(kind);
         return items.length ? (
           <RowSection key={kind} title={title} href={`/feed?type=${kind}`}>

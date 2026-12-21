@@ -1,6 +1,7 @@
 import { assertPublicHttpUrl, fetchText } from "./fetch";
 import { parseFeed } from "./rss";
 import type { ParsedFeed } from "./types";
+import { communityFeedFor } from "./community";
 
 const YT_FEED = "https://www.youtube.com/feeds/videos.xml?channel_id=";
 const CHANNEL_ID = /^UC[\w-]{22}$/;
@@ -44,6 +45,9 @@ function discoverFeedLink(html: string, base: string): string | null {
 export async function resolveSource(input: string): Promise<ResolvedSource> {
   const raw = input.trim();
   if (!raw) throw new Error("Cole um endereço");
+
+  const community = communityFeedFor(raw);
+  if (community) return { feedUrl: community.feedUrl, feed: parseFeed(await fetchText(community.feedUrl)) };
 
   const looksYoutube = CHANNEL_ID.test(raw) || raw.startsWith("@") || /youtube\.com|youtu\.be/.test(raw);
   if (looksYoutube) {

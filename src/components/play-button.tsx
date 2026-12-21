@@ -8,7 +8,7 @@ import { usePlayer } from "./player";
 /** Vídeo e podcast tocam no player; notícia abre o site original em outra aba. */
 export function PlayButton({ item, className, children }: { item: FeedEntry; className?: string; children: ReactNode }) {
   const { open } = usePlayer();
-  if (item.kind === "news") {
+  if (item.kind === "news" || item.kind === "community") {
     return (
       <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => void markOpened(item.id)} className={className}>
         {children}

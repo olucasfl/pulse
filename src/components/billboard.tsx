@@ -3,12 +3,12 @@ import { Cover } from "./cover";
 import { dur } from "./item-card";
 import { PlayButton } from "./play-button";
 
-const KIND = { news: "Notícia", video: "Vídeo", podcast: "Podcast" } as const;
+const KIND = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Comunidade" } as const;
 
 /** Destaque do dia, em página de jornal: manchete grande em serifa de um lado, imagem do outro. */
 export function Billboard({ item, greeting, count }: { item: FeedEntry; greeting: string; count: number }) {
   const d = dur(item.durationSec);
-  const cta = item.kind === "news" ? "Ler agora" : item.kind === "video" ? "Assistir" : "Ouvir";
+  const cta = item.kind === "news" ? "Ler agora" : item.kind === "community" ? "Ver a conversa" : item.kind === "video" ? "Assistir" : "Ouvir";
   return (
     <section aria-label="Destaque do dia" className="rule mt-2 grid gap-6 pt-5 md:mt-6 md:grid-cols-[1.15fr_1fr] md:gap-10 md:pt-6">
       <div className="flex flex-col justify-center gap-4 md:order-1">
