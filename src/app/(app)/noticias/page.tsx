@@ -1,5 +1,7 @@
 import { FeedView } from "@/components/feed-view";
 
+export const maxDuration = 60;
+
 export default async function NewsPage({ searchParams }: PageProps<"/noticias">) {
   const sp = await searchParams;
   return (

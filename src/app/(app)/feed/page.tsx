@@ -8,6 +8,8 @@ const TABS = [
   { key: "community", label: "Comunidade" },
 ];
 
+export const maxDuration = 60;
+
 export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const sp = await searchParams;
   return (

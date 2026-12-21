@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { backfillCovers } from "@/lib/ingest/run";
 import { ItemCard } from "@/components/item-card";
 import { PageHeader } from "@/components/page-header";
 import { getRankedFeed } from "@/lib/data";
@@ -26,6 +29,11 @@ export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, la
   lang: string;
   empty: string;
 }) {
+  if (kinds.includes("news")) {
+    // Notícias sem capa: busca a imagem depois de responder, para não atrasar a página.
+    after(async () => { try { await backfillCovers(createAdminClient()); } catch { /* sem capa por enquanto */ } });
+  }
+
   const db = await createClient();
   const { data } = await db.auth.getUser();
   const all = (await getRankedFeed(db, data.user!.id)).filter((i) => kinds.includes(i.kind));
