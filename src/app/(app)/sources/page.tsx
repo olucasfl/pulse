@@ -1,7 +1,7 @@
 import { RefreshButton } from "@/components/refresh-button";
 import { AddSourceForm } from "@/components/add-source-form";
 import { PageHeader } from "@/components/page-header";
-import { SourceManager } from "@/components/source-manager";
+import { SourcesTabs } from "@/components/sources-tabs";
 import { Suggestions } from "@/components/suggestions";
 import { getSources, getSuggestions } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
@@ -16,7 +16,7 @@ export default async function SourcesPage() {
   const active = sources.filter((s) => s.subscribed).length;
 
   return (
-    <main className="mx-auto max-w-4xl">
+    <main className="mx-auto max-w-6xl pt-2">
       <PageHeader
         kicker={`${active} ${active === 1 ? "fonte ativa" : "fontes ativas"}`}
         title="De onde vem o seu Pulse"
@@ -24,13 +24,12 @@ export default async function SourcesPage() {
       >
         <RefreshButton />
       </PageHeader>
-      <Suggestions items={suggestions.map((x) => ({ id: x.source.id, title: x.source.title, kind: x.source.kind, category: x.source.category, lang: x.source.lang, reason: x.reason }))} />
-      <section className="mt-8 rounded-3xl bg-sf2 p-5 md:p-7" aria-labelledby="nova">
-        <h2 id="nova" className="mb-1 text-xl font-bold tracking-tight md:text-2xl">Tem uma fonte que não está aqui?</h2>
-        <p className="mb-4 text-mu">Cole o endereço e ela entra na hora, já com o primeiro conteúdo.</p>
-        <AddSourceForm />
-      </section>
-      <SourceManager sources={sources} />
+      <SourcesTabs
+        sources={sources}
+        suggestionCount={suggestions.length}
+        suggestions={<Suggestions items={suggestions.map((x) => ({ id: x.source.id, title: x.source.title, kind: x.source.kind, category: x.source.category, lang: x.source.lang, reason: x.reason }))} />}
+        add={<AddSourceForm />}
+      />
     </main>
   );
 }

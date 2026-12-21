@@ -23,7 +23,7 @@ const host = (u: string) => {
   }
 };
 
-export function SourceManager({ sources }: { sources: SourceEntry[] }) {
+export function SourceManager({ sources, scope = "catalog" }: { sources: SourceEntry[]; scope?: "mine" | "catalog" }) {
   const [state, setOptimistic] = useOptimistic(sources, (cur, patch: { ids: string[]; on: boolean } | { remove: string }) =>
     "remove" in patch ? cur.filter((s) => s.id !== patch.remove) : cur.map((s) => (patch.ids.includes(s.id) ? { ...s, subscribed: patch.on } : s)),
   );
@@ -31,7 +31,7 @@ export function SourceManager({ sources }: { sources: SourceEntry[] }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]["key"]>("all");
   const [lang, setLang] = useState<"all" | "pt" | "en">("all");
-  const [status, setStatus] = useState<"all" | "on" | "off">("all");
+  const [status, setStatus] = useState<"all" | "on" | "off">(scope === "mine" ? "on" : "all");
   const [category, setCategory] = useState("all");
   const [limit, setLimit] = useState(PAGE);
 
@@ -57,15 +57,15 @@ export function SourceManager({ sources }: { sources: SourceEntry[] }) {
     if (ids.length) start(async () => { setOptimistic({ ids, on }); await setManySubscribed(ids, on); });
   };
   const remove = (s: SourceEntry) => start(async () => { setOptimistic({ remove: s.id }); await removeCustomSource(s.id); });
-  const reset = () => { setQ(""); setKind("all"); setLang("all"); setStatus("all"); setCategory("all"); setLimit(PAGE); };
-  const filtering = q || kind !== "all" || lang !== "all" || status !== "all" || category !== "all";
+  const reset = () => { setQ(""); setKind("all"); setLang("all"); setStatus(scope === "mine" ? "on" : "all"); setCategory("all"); setLimit(PAGE); };
+  const filtering = q || kind !== "all" || lang !== "all" || status !== (scope === "mine" ? "on" : "all") || category !== "all";
   const shown = visible.slice(0, limit);
   const chip = (on: boolean) => ({ className: "chip", "aria-current": on, type: "button" as const });
 
   return (
-    <section aria-label="Gerenciar fontes" className="mt-12">
+    <section aria-label="Gerenciar fontes" className="mt-5">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-2xl font-bold tracking-tight md:text-4xl">Catálogo</h2>
+        <h2 className="sr-only">{scope === "mine" ? "Minhas fontes" : "Catálogo"}</h2>
         <p className="text-mu" aria-live="polite"><b className="text-tx">{active}</b> de {state.length} ativas</p>
       </div>
 
@@ -115,7 +115,7 @@ export function SourceManager({ sources }: { sources: SourceEntry[] }) {
       {visible.length === 0 ? (
         <p className="mt-8 rounded-3xl border border-dashed border-ln p-10 text-center text-mu">Nenhuma fonte com esses filtros. Tente outra busca ou adicione a sua lá em cima.</p>
       ) : (
-        <ul className="stagger mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+        <ul className="stagger mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((s) => (
             <li key={s.id} className={`lift k-${s.kind} flex min-w-0 items-center gap-3 rounded-2xl border bg-sf p-4 ${s.subscribed ? "border-ln" : "border-ln opacity-80"}`}>
               <span aria-hidden className="grid size-11 flex-none place-items-center rounded-xl bg-[var(--k)] text-lg font-bold text-on-k">{s.title.trim().charAt(0).toUpperCase()}</span>
