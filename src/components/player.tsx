@@ -344,7 +344,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       ref={frame}
       key={`${item.id}-${pip ? "pip" : "page"}`}
       title={item.title}
-      src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}`}
+      src={pip ? `/api/yt/${item.embedId}?start=${start}` : `https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}`}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       allowFullScreen
       onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
