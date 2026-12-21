@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { backfillCovers } from "@/lib/ingest/run";
+import { backfillCovers, ingestIds } from "@/lib/ingest/run";
+import { isLocalMode } from "@/lib/local/mode";
 import { FeedBody } from "@/components/feed-body";
 import { PageHeader } from "@/components/page-header";
 import { getRankedFeed } from "@/lib/data";
@@ -10,6 +11,9 @@ import type { FeedEntry } from "@/lib/types";
 
 import type { Tab } from "@/components/feed-body";
 export type { Tab };
+
+/** Uma fonte coletada há menos que isso não é coletada de novo ao abrir a página. */
+const STALE_MS = 2 * 60 * 60_000;
 
 const LANGS: Tab[] = [
   { key: "all", label: "Todos os idiomas" },
@@ -43,6 +47,17 @@ export async function FeedView({ tema = "", tabs, kinds, title, sub, kicker, typ
   const db = await createClient();
   const { data } = await db.auth.getUser();
   const [ranked, themes] = await Promise.all([getRankedFeed(db, data.user!.id), loadThemes(db, data.user!.id)]);
+  // Entre uma coleta do cron e outra: ao abrir, atualiza as fontes da pessoa que estão velhas (mais de 2 h), depois de responder.
+  if (!isLocalMode()) {
+    const userId = data.user!.id;
+    after(async () => {
+      try {
+        const admin = createAdminClient();
+        const { data: subs } = await admin.from("user_sources").select("source_id").eq("user_id", userId);
+        await ingestIds(admin, (subs ?? []).map((r) => r.source_id as string), { budgetMs: 25_000, cooldownMs: STALE_MS });
+      } catch { /* o feed fica como está até a próxima coleta */ }
+    });
+  }
   const all = ranked.filter((i) => kinds.includes(i.kind));
   const hide = hideIds ?? new Set<string>();
   const pool = all.filter((i) => !hide.has(i.id));
