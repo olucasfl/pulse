@@ -1,4 +1,5 @@
 import type { FeedEntry } from "@/lib/types";
+import { ExpandableTitle } from "./expandable-title";
 import { Cover } from "./cover";
 import { ItemActions } from "./item-actions";
 import { PlayButton } from "./play-button";
@@ -38,7 +39,7 @@ export function ItemCard({ item, className = "" }: { item: FeedEntry; className?
         )}
         <span className="sr-only">Abrir {item.title}</span>
       </PlayButton>
-      <h3 className="mt-4 line-clamp-2 text-lg leading-snug">{item.title}</h3>
+      <ExpandableTitle text={item.title} clamp="line-clamp-2" className="mt-4 text-lg leading-snug" />
       <p className="mt-0.5 text-xs text-mu">{item.sourceTitle} · {ago(item.publishedAt)}</p>
       {item.summary && <p className="mt-2 line-clamp-2 text-sm text-mu">{item.summary}</p>}
       <ItemActions id={item.id} liked={item.liked} saved={item.saved} url={item.url} />

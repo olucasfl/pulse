@@ -161,6 +161,29 @@ const step = async (name, fn) => {
     if (!capa) throw new Error("notícia sem capa no feed não ganhou a og:image da página");
     await page.screenshot({ path: `${OUT}/03-feed.png`, fullPage: true });
   });
+  await step("título longo abre inteiro (mouse no PC, botão no celular)", async () => {
+    await page.goto(APP + "/feed");
+    const h = page.locator("article h3").first();
+    await h.waitFor();
+    const longo = "Um título bem comprido para testar o corte em duas linhas e a abertura animada do texto inteiro ".repeat(3).trim();
+    await h.evaluate((el, t) => { el.textContent = t; window.dispatchEvent(new Event("resize")); }, longo);
+    await page.waitForTimeout(300);
+    const cortado = await h.evaluate((el) => el.scrollHeight - el.clientHeight > 1);
+    if (!cortado) throw new Error("título longo deveria estar cortado");
+    const altura = () => h.evaluate((el) => el.getBoundingClientRect().height);
+    const antes = await altura();
+    if (DEVICE) {
+      const btn = page.getByRole("button", { name: "Ver título completo" }).first();
+      await btn.scrollIntoViewIfNeeded();
+      await btn.click();
+    } else {
+      await h.hover();
+    }
+    await page.waitForTimeout(900);
+    const depois = await altura();
+    if (!(depois > antes + 10)) throw new Error(`título não abriu (${antes} -> ${depois})`);
+    await page.screenshot({ path: `${OUT}/03b-titulo-aberto.png` });
+  });
   await step("remover fonte própria tira os itens dela", async () => {
     await page.goto(APP + "/sources");
     await page.getByRole("button", { name: /^Remover r\/fixture/ }).click();
