@@ -19,6 +19,7 @@ export const TOOLS: ToolDef[] = [
   { name: "get_item", title: "Detalhes de um item", description: "Título, resumo, fonte e links de um item.", inputSchema: { type: "object", properties: idProp, required: ["id"] }, annotations: read },
   { name: "rate_item", title: "Avaliar item", description: "Registra gostei (1), não quero ver (-1) ou remove a avaliação (0). Isso muda o que o feed mostra.", inputSchema: { type: "object", properties: { ...idProp, value: { type: "number", enum: [-1, 0, 1] } }, required: ["id", "value"] }, annotations: write },
   { name: "save_item", title: "Salvar item", description: "Salva ou remove dos salvos.", inputSchema: { type: "object", properties: { ...idProp, saved: { type: "boolean" } }, required: ["id", "saved"] }, annotations: write },
+  { name: "queue_item", title: "Fila Ver depois", description: "Põe um item na fila \"Ver depois\" (queued: true) ou tira dela (queued: false). Quem já está na fila mantém a posição. A fila tem a ordem de chegada.", inputSchema: { type: "object", properties: { ...idProp, queued: { type: "boolean" } }, required: ["id", "queued"] }, annotations: write },
   { name: "list_preferences", title: "Ver preferências", description: "Assuntos que o usuário pediu para ver mais ou menos (peso 2 muito mais, 1 mais, -1 menos, -2 nunca mostrar) e quantas fontes estão ativas.", inputSchema: { type: "object", properties: {} }, annotations: read },
   { name: "list_sources", title: "Listar fontes", description: "Fontes do catálogo e as do usuário, com id e se estão ativas. Use query para buscar por nome, categoria ou tipo.", inputSchema: { type: "object", properties: { query: { type: "string" }, only_active: { type: "boolean" }, limit: { type: "number" } } }, annotations: read },
   { name: "suggest_sources", title: "Sugerir fontes", description: "Fontes do catálogo ainda não ligadas que combinam com o que o usuário assiste, abre, curte e salva, com o motivo. Para ligar uma delas use set_source com o id.", inputSchema: { type: "object", properties: { limit: { type: "number" } } }, annotations: read },
@@ -113,6 +114,23 @@ export function makeBackend(db: SupabaseClient, userId: string, scope: "read" | 
           const { error } = await upsert(String(args.id), { saved: Boolean(args.saved) });
           if (error) throw new Error("Não foi possível salvar");
           return args.saved ? "Item salvo." : "Item removido dos salvos.";
+        }
+        case "queue_item": {
+          if (typeof args.queued !== "boolean") throw new Error("queued deve ser true ou false");
+          const id = String(args.id);
+          // A fila vive em interactions.queued_at (migração 0011). Sem a coluna, a leitura abaixo falha e avisamos.
+          const cur = await db.from("interactions").select("queued_at").eq("user_id", userId).eq("item_id", id).maybeSingle<{ queued_at: string | null }>();
+          if (cur.error) throw new Error("A fila Ver depois ainda não está ativada neste projeto (falta a migração 0011).");
+          const was = Boolean(cur.data?.queued_at);
+          if (args.queued === was) return was ? "O item já estava na fila." : "O item não estava na fila.";
+          if (!args.queued) {
+            const { error } = await db.from("interactions").update({ queued_at: null }).eq("user_id", userId).eq("item_id", id);
+            if (error) throw new Error("Não foi possível tirar da fila");
+            return "Item tirado da fila.";
+          }
+          const { error } = await upsert(id, { queued_at: new Date().toISOString() });
+          if (error) throw new Error("Não foi possível pôr na fila (confira o id)");
+          return "Item na fila Ver depois.";
         }
         case "list_preferences": {
           const [topics, sources] = await Promise.all([loadTopics(db, userId), getSources(db, userId)]);

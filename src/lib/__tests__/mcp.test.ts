@@ -68,6 +68,54 @@ describe("tokens", () => {
     expect(b.tools.map((x) => x.name)).not.toContain("rate_item");
     await expect(b.call("rate_item", { id: "x", value: 1 })).rejects.toThrow(/só de leitura/);
     await expect(b.call("save_item", { id: "x", saved: true })).rejects.toThrow(/só de leitura/);
+    await expect(b.call("queue_item", { id: "x", queued: true })).rejects.toThrow(/só de leitura/);
     expect(makeBackend({} as SupabaseClient, "u1", "write").tools.map((x) => x.name)).toContain("rate_item");
+  });
+
+  describe("queue_item", () => {
+    // Banco de mentira só com o que a ferramenta toca em interactions.
+    const fake = (row: { queued_at: string | null } | null, selectError = false) => {
+      const log: { op: string; arg?: unknown }[] = [];
+      const chain = (op: string) => ({ eq: () => chain(op), maybeSingle: async () => ({ data: row, error: selectError ? { message: "column does not exist" } : null }) });
+      const db = {
+        from: () => ({
+          select: () => chain("select"),
+          update: (arg: unknown) => { log.push({ op: "update", arg }); return { eq: () => ({ eq: async () => ({ error: null }) }) }; },
+          upsert: async (arg: unknown) => { log.push({ op: "upsert", arg }); return { error: null }; },
+        }),
+      } as unknown as SupabaseClient;
+      return { b: makeBackend(db, "u1", "write"), log };
+    };
+
+    it("anuncia a ferramenta como de escrita", () => {
+      const t = TOOLS.find((x) => x.name === "queue_item")!;
+      expect(t.annotations.readOnlyHint).toBe(false);
+      expect(t.inputSchema.required).toEqual(["id", "queued"]);
+    });
+
+    it("põe na fila gravando queued_at", async () => {
+      const { b, log } = fake(null);
+      expect(await b.call("queue_item", { id: "i1", queued: true })).toMatch(/na fila/i);
+      expect(log[0].op).toBe("upsert");
+      expect((log[0].arg as { item_id: string; queued_at: string }).item_id).toBe("i1");
+      expect((log[0].arg as { queued_at: string }).queued_at).toMatch(/^\d{4}-/);
+    });
+
+    it("quem já está na fila não muda de posição", async () => {
+      const { b, log } = fake({ queued_at: "2026-01-01T00:00:00Z" });
+      expect(await b.call("queue_item", { id: "i1", queued: true })).toMatch(/já estava/);
+      expect(log).toHaveLength(0);
+    });
+
+    it("tira da fila zerando queued_at", async () => {
+      const { b, log } = fake({ queued_at: "2026-01-01T00:00:00Z" });
+      expect(await b.call("queue_item", { id: "i1", queued: false })).toMatch(/tirado/i);
+      expect(log[0]).toEqual({ op: "update", arg: { queued_at: null } });
+    });
+
+    it("exige queued booleano e avisa se falta a migração 0011", async () => {
+      await expect(fake(null).b.call("queue_item", { id: "i1", queued: "sim" })).rejects.toThrow(/true ou false/);
+      await expect(fake(null, true).b.call("queue_item", { id: "i1", queued: true })).rejects.toThrow(/0011/);
+    });
   });
 });
