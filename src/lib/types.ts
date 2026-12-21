@@ -17,4 +17,6 @@ export interface FeedEntry {
   liked: -1 | 0 | 1;
   saved: boolean;
   progressPct: number;
+  /** "Porque você assiste X", quando o item sobe por causa do que a pessoa assistiu. */
+  why?: string | null;
 }

@@ -1,10 +1,10 @@
 import { headers } from "next/headers";
-import { removeTopic, revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
+import { clearLearned, removeTopic, revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
 import { revokeOAuthApp } from "@/lib/oauth-actions";
 import { createClient } from "@/lib/supabase/server";
 import { TopicForm } from "@/components/topic-form";
 import { loadTopics, WEIGHT_LABEL } from "@/lib/topics";
-import { loadPrefs } from "@/lib/data";
+import { loadPrefs, loadProfile } from "@/lib/data";
 import { INTERESTS, VOLUMES, LANGS } from "@/lib/onboarding";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -31,9 +31,10 @@ export default async function AccountPage() {
   const db = await createClient();
   const { data: auth } = await db.auth.getUser();
   const user = auth.user!;
-  const [prefs, topics, { data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
+  const [prefs, topics, profile, { data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
     loadPrefs(db, user.id),
     loadTopics(db, user.id),
+    loadProfile(db, user.id),
     db.from("telegram_links").select("link_code, chat_id, daily").eq("user_id", user.id).maybeSingle(),
     db.from("api_tokens").select("id, name, scope, created_at, last_used_at").order("created_at", { ascending: false }),
     db.from("oauth_tokens").select("id, client_id, scope, created_at, last_used_at").eq("user_id", user.id).order("created_at", { ascending: false }),
@@ -96,6 +97,29 @@ export default async function AccountPage() {
                   ))}
                 </ul>
               )}
+            </div>
+
+            <div className="mt-10" aria-labelledby="aprendeu">
+              <h3 id="aprendeu" className="text-xl font-bold tracking-tight">O que o Pulse aprendeu</h3>
+              <p className="mb-4 mt-1 max-w-xl text-mu">Além do que você escolheu, o Pulse observa o que você abre, assiste, curte e salva nos últimos 60 dias e sobe conteúdo parecido, de outras fontes também. Reserva cerca de 15% da frente para coisas fora do seu perfil, evita repetir a mesma fonte e ajusta aos poucos o peso de recência, de fonte e de duração. Nada some por causa disso: só muda a ordem.</p>
+              {profile.signals === 0 ? (
+                <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Ainda não aprendeu nada. Assista, ouça ou curta alguns itens e isto passa a aparecer aqui.</p>
+              ) : (
+                <dl className="grid max-w-xl gap-3 text-sm">
+                  <div>
+                    <dt className="text-mu">Fontes que você mais acompanha</dt>
+                    <dd className="mt-1 font-semibold">{[...profile.sources.values()].filter((x) => x.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 5).map((x) => x.title).join(", ") || "Nenhuma ainda"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-mu">Áreas</dt>
+                    <dd className="mt-1 font-semibold">{[...profile.categories.entries()].filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c]) => c).join(", ") || "Nenhuma ainda"}</dd>
+                  </div>
+                </dl>
+              )}
+              <form action={clearLearned} className="mt-4">
+                <button className={pill}>Limpar o que o Pulse aprendeu</button>
+                <p className="mt-2 max-w-xl text-xs text-mu">Apaga o seu histórico de itens abertos, o progresso de vídeos e podcasts e os pesos aprendidos (o &quot;Continue de onde parou&quot; e o Histórico da Biblioteca também zeram). Não apaga curtidas, &quot;não quero ver&quot; nem itens salvos, que continuam influenciando; para tirar esses, remova a avaliação ou o salvo de cada item.</p>
+              </form>
             </div>
           </section>
 

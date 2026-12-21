@@ -40,6 +40,7 @@ export function ItemCard({ item, className = "" }: { item: FeedEntry; className?
       </PlayButton>
       <h3 className="mt-4 line-clamp-2 text-lg leading-snug">{item.title}</h3>
       <p className="mt-0.5 text-xs text-mu">{item.sourceTitle} · {ago(item.publishedAt)}</p>
+      {item.why && <p className="mt-1 text-xs font-medium text-tx/70">{item.why}</p>}
       {item.summary && <p className="mt-2 line-clamp-2 text-sm text-mu">{item.summary}</p>}
       <ItemActions id={item.id} liked={item.liked} saved={item.saved} url={item.url} />
     </article>

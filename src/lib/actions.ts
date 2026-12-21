@@ -237,3 +237,17 @@ export async function removeTopic(topic: string) {
   await deleteTopic(db, user.id, topic);
   revalidatePath("/", "layout");
 }
+
+/**
+ * Apaga o que o Pulse aprendeu do que você abriu e assistiu: histórico de abertos, progresso de vídeos e podcasts e os pesos aprendidos.
+ * Curtidas, "não quero ver" e itens salvos ficam (e continuam influenciando); remova-os um a um se quiser.
+ */
+export async function clearLearned() {
+  const { db, user } = await requireUser();
+  // Linhas que só tinham histórico e progresso somem; as que têm curtida, rejeição ou salvo só perdem o histórico.
+  await db.from("interactions").delete().eq("user_id", user.id).eq("liked", 0).eq("saved", false);
+  await db.from("interactions").update({ opened_at: null, progress_pct: 0 }).eq("user_id", user.id);
+  // Pesos aprendidos voltam ao padrão (se a migração 0010 ainda não rodou, o erro é ignorado).
+  await Promise.resolve(db.from("profiles").update({ learned: null }).eq("id", user.id)).catch(() => undefined);
+  revalidatePath("/", "layout");
+}

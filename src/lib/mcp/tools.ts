@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getBriefing, getLibrary, getRankedFeed, getSources, type SourceEntry } from "../data";
+import { getBriefing, getLibrary, getRankedFeed, getSources, getSuggestions, type SourceEntry } from "../data";
 import { deleteTopic, loadTopics, normalize, saveTopic, WEIGHT_LABEL } from "../topics";
 import type { FeedEntry } from "../types";
 import { addUserSource, refreshUserSources, searchPodcasts } from "../sources-core";
@@ -19,6 +19,7 @@ export const TOOLS: ToolDef[] = [
   { name: "save_item", title: "Salvar item", description: "Salva ou remove dos salvos.", inputSchema: { type: "object", properties: { ...idProp, saved: { type: "boolean" } }, required: ["id", "saved"] }, annotations: write },
   { name: "list_preferences", title: "Ver preferências", description: "Assuntos que o usuário pediu para ver mais ou menos (peso 2 muito mais, 1 mais, -1 menos, -2 nunca mostrar) e quantas fontes estão ativas.", inputSchema: { type: "object", properties: {} }, annotations: read },
   { name: "list_sources", title: "Listar fontes", description: "Fontes do catálogo e as do usuário, com id e se estão ativas. Use query para buscar por nome, categoria ou tipo.", inputSchema: { type: "object", properties: { query: { type: "string" }, only_active: { type: "boolean" }, limit: { type: "number" } } }, annotations: read },
+  { name: "suggest_sources", title: "Sugerir fontes", description: "Fontes do catálogo ainda não ligadas que combinam com o que o usuário assiste, abre, curte e salva, com o motivo. Para ligar uma delas use set_source com o id.", inputSchema: { type: "object", properties: { limit: { type: "number" } } }, annotations: read },
   { name: "set_topic", title: "Preferência de assunto", description: "Dá mais ou menos peso a um assunto em texto livre (ex.: \"futebol\", \"inteligência artificial\"). Casa com título, resumo e fonte. weight: 2 muito mais, 1 mais, -1 menos, -2 nunca mostrar. Vale para o feed e o briefing.", inputSchema: { type: "object", properties: { topic: { type: "string", description: "Assunto, de 2 a 60 caracteres" }, weight: { type: "number", enum: [-2, -1, 1, 2] } }, required: ["topic", "weight"] }, annotations: write },
   { name: "remove_topic", title: "Remover preferência de assunto", description: "Volta um assunto ao normal, sem peso extra.", inputSchema: { type: "object", properties: { topic: { type: "string" } }, required: ["topic"] }, annotations: write },
   { name: "set_source", title: "Ligar ou desligar fonte", description: "Liga ou desliga uma fonte já existente (use list_sources para achar). Aceita o id ou o nome. Não cria fontes novas.", inputSchema: { type: "object", properties: { source: { type: "string", description: "ID ou nome da fonte" }, enabled: { type: "boolean" } }, required: ["source", "enabled"] }, annotations: write },
@@ -112,6 +113,11 @@ export function makeBackend(db: SupabaseClient, userId: string, scope: "read" | 
             .filter((s) => !args.only_active || s.subscribed)
             .filter((s) => !q || normalize(`${s.title} ${s.category ?? ""} ${s.kind}`).includes(q));
           return JSON.stringify({ total: hits.length, fontes: hits.slice(0, limit).map(sourceBrief) }, null, 1);
+        }
+        case "suggest_sources": {
+          const limit = Math.min(12, Math.max(1, Number(args.limit ?? 6)));
+          const hits = await getSuggestions(db, userId, limit);
+          return JSON.stringify(hits.length ? hits.map((h) => ({ ...sourceBrief({ ...(h.source as SourceEntry), subscribed: false }), motivo: h.reason })) : { aviso: "Ainda não há histórico suficiente para sugerir. Assista, ouça ou curta alguns itens." }, null, 1);
         }
         case "set_topic": {
           const t = await saveTopic(db, userId, args.topic, args.weight);

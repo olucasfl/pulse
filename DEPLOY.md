@@ -6,7 +6,7 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
 
 1. Crie um projeto em supabase.com.
 2. **SQL Editor**: rode, nesta ordem, o conteúdo de
-   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql`, `supabase/migrations/0006_topics.sql`, `supabase/migrations/0007_onboarding.sql` (pesquisa de preferências), `supabase/migrations/0008_grants.sql` (permissões das tabelas), `supabase/migrations/0009_score.sql` (medida "mais comentados" da aba Comunidade; sem ela a aba funciona, só sem o ranking) e `supabase/seed.sql` (o seed carrega o catálogo de ~190 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql`, `supabase/migrations/0006_topics.sql`, `supabase/migrations/0007_onboarding.sql` (pesquisa de preferências), `supabase/migrations/0008_grants.sql` (permissões das tabelas), `supabase/migrations/0009_score.sql` (medida "mais comentados" da aba Comunidade; sem ela a aba funciona, só sem o ranking), `supabase/migrations/0010_learned.sql` (guarda os pesos aprendidos; sem ela tudo funciona com os pesos padrão) e `supabase/seed.sql` (o seed carrega o catálogo de ~190 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
 3. **Project Settings > API**: anote a *Project URL*, a chave *anon* e a *service_role* (esta é secreta).
 4. **Authentication > URL Configuration**: em *Site URL* coloque o endereço do Vercel (passo 2) e adicione-o em *Redirect URLs*.
 5. **Authentication > Providers > Email**: deixe "Confirm email" ligado em produção.
@@ -36,6 +36,14 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
    A resposta lista quantas fontes deram certo e quais falharam.
 
 > Vercel Hobby é para uso não comercial. Se o Pulse virar produto, é preciso o plano Pro.
+
+## Como a recomendação funciona (e o que ela não faz)
+
+- Aprende só com o que a pessoa faz no próprio Pulse nos últimos 60 dias: abrir, assistir (a partir de 20%), curtir, salvar e "não quero ver". Cada sinal pesa menos com o tempo (metade a cada 30 dias).
+- Candidatos vêm de quatro origens: parecidos com o que assistiu (palavras e pares de palavras), mais do mesmo canal e da mesma área, assuntos marcados e cerca de 15% de exploração fora do perfil, escolhida de forma estável por dia.
+- No final, no máximo 2 itens seguidos da mesma fonte e mistura de tipos no topo. Nada é escondido: só sobe ou desce. A Comunidade mostra tudo.
+- Os pesos de recência, afinidade de fonte, interesse e duração andam devagar (um passo curto por dia) conforme o comportamento. O estado fica em `profiles.learned` (migração 0010). Tudo é calculado no próprio servidor, sem serviço externo, e "Limpar o que o Pulse aprendeu" (Conta) volta ao padrão.
+- Não faz: "pessoas parecidas com você" (é um app pessoal, não há outras pessoas para comparar) e sinal de "ignorou" (não registramos impressões, só o que a pessoa abriu). Com pouco histórico, vale só o que ela escolheu na pesquisa.
 
 ## 3. Telegram (opcional)
 
