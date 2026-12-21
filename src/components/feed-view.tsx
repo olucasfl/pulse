@@ -17,7 +17,7 @@ const LANGS: Tab[] = [
 ];
 
 /** Lista de itens com abas por tipo e filtro de idioma. Usada por /feed, /noticias e /assistir. */
-export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, lang, empty }: {
+export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, lang, empty, before, hideIds }: {
   base: string;
   tabs: Tab[];
   /** Quais tipos entram nesta página. */
@@ -28,6 +28,10 @@ export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, la
   type: string;
   lang: string;
   empty: string;
+  /** Bloco opcional acima da lista (ex.: "Em alta agora"). */
+  before?: React.ReactNode;
+  /** Itens que já aparecem no bloco de cima e não se repetem na lista. */
+  hideIds?: Set<string>;
 }) {
   if (kinds.includes("news")) {
     // Notícias sem capa: busca a imagem depois de responder, para não atrasar a página.
@@ -39,7 +43,7 @@ export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, la
   const all = (await getRankedFeed(db, data.user!.id)).filter((i) => kinds.includes(i.kind));
   const tab = tabs.some((t) => t.key === type) ? type : tabs[0].key;
   const l = LANGS.some((x) => x.key === lang) ? lang : "all";
-  const items = all.filter((i) => (tab === tabs[0].key || i.kind === tab) && (l === "all" || i.lang === l));
+  const items = all.filter((i) => !hideIds?.has(i.id)).filter((i) => (tab === tabs[0].key || i.kind === tab) && (l === "all" || i.lang === l));
   const href = (t: string, lg: string) => {
     const q = new URLSearchParams();
     if (t !== tabs[0].key) q.set("type", t);
@@ -51,6 +55,7 @@ export async function FeedView({ base, tabs, kinds, title, sub, kicker, type, la
   return (
     <main className="mx-auto max-w-6xl">
       <PageHeader kicker={kicker(all.length)} title={title} sub={sub} />
+      {before}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         {tabs.length > 1 && (
           <nav aria-label="Filtrar por tipo" className="flex gap-2 overflow-x-auto pb-1">
