@@ -72,14 +72,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </RowSection>
       )}
       {([
-        ["community", "O que estão falando", "Conversas em alta nas comunidades que você segue."],
+        ["community", "O que estão falando", "Assuntos do momento que muita gente comenta, mesmo sem virar notícia de portal."],
         ["video", "Para assistir agora", "Vídeos novos dos canais que você acompanha."],
         ["podcast", "Para ouvir", "Episódios para o trânsito, a academia ou a louça."],
         ["news", "Para ler com calma", "Notícias das fontes que você escolheu."],
       ] as const).map(([kind, title, sub]) => {
         const items = by(kind);
         return items.length ? (
-          <RowSection key={kind} title={title} sub={sub} href={`/feed?type=${kind}`}>
+          <RowSection key={kind} title={title} sub={sub} href={kind === "community" ? "/comunidade" : kind === "news" ? "/noticias" : `/assistir?type=${kind}`}>
             {items.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
           </RowSection>
         ) : null;

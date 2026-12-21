@@ -145,8 +145,8 @@ const step = async (name, fn) => {
   });
   await step("comunidade no feed, sem rodapé do Reddit", async () => {
     await page.goto(APP + "/feed");
-    await page.getByRole("link", { name: "Conversas", exact: true }).click();
-    await page.waitForURL(/type=community/);
+    await page.getByRole("link", { name: "Comunidade", exact: true }).first().click();
+    await page.waitForURL(/\/comunidade/);
     await page.waitForTimeout(800);
     const main = await page.textContent("main");
     if (!main.includes("Discussão 1")) throw new Error("falta o post de comunidade");

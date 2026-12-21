@@ -58,6 +58,7 @@ export default async function AccountPage() {
           <p className="truncate text-lg font-semibold">{user.is_anonymous ? "Visitante" : user.email}</p>
           <p className="text-sm text-mu">{user.is_anonymous ? "Seus salvos ficam só neste aparelho." : "Seus salvos e gostos acompanham você em qualquer aparelho."}</p>
         </div>
+        <Link href="/sources" className={pill}>Gerenciar fontes</Link>
         {!user.is_anonymous && <form action={signOut}><button className={pill}>Sair</button></form>}
         {user.is_anonymous && <div className="w-full"><UpgradeForm /></div>}
       </div>

@@ -176,7 +176,7 @@ export const FORMATS: { key: ItemKind; label: string; hint: string }[] = [
   { key: "news", label: "Notícias", hint: "Sites e portais" },
   { key: "video", label: "Vídeos", hint: "Canais do YouTube" },
   { key: "podcast", label: "Podcasts", hint: "Episódios em áudio" },
-  { key: "community", label: "Conversas", hint: "Reddit, Hacker News, Mastodon e outras comunidades" },
+  { key: "community", label: "Comunidade", hint: "O que o pessoal está falando: Google Em alta, Reddit, Mastodon" },
 ];
 
 export const LANGS: { key: Lang; label: string; hint: string }[] = [
@@ -191,7 +191,7 @@ export const VOLUMES: { key: Volume; label: string; hint: string }[] = [
   { key: "full", label: "Muita coisa", hint: "Briefing maior e mais fontes por assunto" },
 ];
 
-export const DEFAULT_ANSWERS: Answers = { age: null, goals: [], subs: [], interests: [], hobbies: [], formats: ["news", "video", "podcast"], lang: "both", volume: "balanced", avoid: [] };
+export const DEFAULT_ANSWERS: Answers = { age: null, goals: [], subs: [], interests: [], hobbies: [], formats: ["news", "video", "podcast", "community"], lang: "both", volume: "balanced", avoid: [] };
 
 const ALL_KINDS: ItemKind[] = ["news", "video", "podcast", "community"];
 

@@ -5,7 +5,7 @@ const TABS = [
   { key: "video", label: "Vídeos" },
   { key: "podcast", label: "Podcasts" },
   { key: "news", label: "Notícias" },
-  { key: "community", label: "Conversas" },
+  { key: "community", label: "Comunidade" },
 ];
 
 export default async function FeedPage({ searchParams }: PageProps<"/feed">) {

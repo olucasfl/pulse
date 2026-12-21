@@ -17,7 +17,7 @@ const APP = process.env.APP || "http://localhost:3100";
     await page.getByRole("button", { name: "Entrar sem conta" }).click();
     await page.waitForURL((u) => !/signup/.test(u.pathname));
     const pages = [...pub];
-    for (const r of ["/", "/feed", "/noticias", "/assistir", "/library", "/sources", "/tracks", "/account"]) {
+    for (const r of ["/", "/feed", "/noticias", "/assistir", "/comunidade", "/library", "/sources", "/tracks", "/account"]) {
       await page.goto(APP + r); await page.waitForTimeout(700);
       await page.addScriptTag({ content: src });
       pages.push([r, await page.evaluate(() => axe.run())]);
