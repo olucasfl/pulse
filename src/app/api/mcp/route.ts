@@ -62,8 +62,13 @@ export async function POST(request: NextRequest) {
   return res === null ? new NextResponse(null, { status: 202 }) : json(res);
 }
 
-export function GET() {
-  return new NextResponse(null, { status: 405, headers: { Allow: "POST" } });
+/** Alguns clientes (claude.ai) sondam com GET antes de qualquer POST: sem token, também respondemos 401 com a dica de descoberta. */
+function probe(request: NextRequest) {
+  if (!(request.headers.get("authorization") ?? "").startsWith("Bearer "))
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": bearerChallenge(siteOrigin(request)), ...CORS } });
+  return new NextResponse(null, { status: 405, headers: { Allow: "POST", ...CORS } });
 }
+export const GET = probe;
+export const DELETE = probe;
 
 export const OPTIONS = () => new NextResponse(null, { status: 204, headers: CORS });
