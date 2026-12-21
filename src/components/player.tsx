@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { QueueButton, useQueue } from "@/components/queue";
+import { nextInQueue } from "@/lib/queue";
 import { markOpened, setLike, setProgress, setSaved } from "@/lib/actions";
 import type { FeedEntry } from "@/lib/types";
 
@@ -53,6 +55,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(false);
   const [pct, setPct] = useState(0);
   const [start, setStart] = useState(0);
+  const queue = useQueue();
+  const [autoNext, setAutoNext] = useState(() => {
+    try { return typeof localStorage === "undefined" || localStorage.getItem("pulse:autonext") !== "off"; } catch { return true; }
+  });
+  const toggleAuto = () => { setAutoNext(!autoNext); try { localStorage.setItem("pulse:autonext", autoNext ? "off" : "on"); } catch { /* só nesta sessão */ } };
   const audio = useRef<HTMLAudioElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const cur = useRef({ id: "", sec: 0, dur: 0 });
@@ -77,6 +84,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setMode("full");
     void markOpened(next.id);
   }, [flush]);
+
+  // Próximo da fila "Ver depois" que dá para tocar aqui (vídeo ou podcast).
+  const nextItem = nextInQueue(queue.items, item?.id ?? null, (x) => !!x.embedId || !!x.mediaUrl);
+  const nextRef = useRef<{ next: FeedEntry | null; auto: boolean }>({ next: null, auto: true });
+  useEffect(() => { nextRef.current = { next: nextItem, auto: autoNext }; });
+  const ended = useCallback(() => {
+    flush(true);
+    const { next, auto } = nextRef.current;
+    if (auto && next) open(next);
+  }, [flush, open]);
+  const playNext = () => { if (nextItem) { flush(true); open(nextItem); } };
 
   const close = useCallback(() => {
     flush(true);
@@ -115,13 +133,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (info.duration) cur.current.dur = info.duration;
         if (info.playerState != null) {
           setPlaying(info.playerState === 1);
-          if (info.playerState === 2 || info.playerState === 0) flush(true);
+          if (info.playerState === 2) flush(true);
+          if (info.playerState === 0) ended();
         }
       }
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [item, tick, flush]);
+  }, [item, tick, flush, ended]);
 
   // Controles na tela de bloqueio / fones / teclado de mídia (só vale para podcast, que é áudio nosso).
   useEffect(() => {
@@ -216,7 +235,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 onTimeUpdate={(e) => tick(e.currentTarget.currentTime, e.currentTarget.duration)}
                 onPlay={() => setPlaying(true)}
                 onPause={() => { setPlaying(false); flush(true); }}
-                onEnded={() => { setPlaying(false); flush(true); }}
+                onEnded={() => { setPlaying(false); ended(); }}
               />
             )}
 
@@ -228,10 +247,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   <button onClick={() => react(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${btn} ${liked === 1 ? btnOn : ""}`}><Ico d={D.up1} fill={liked === 1} /></button>
                   <button onClick={() => react(-1)} aria-label="Não quero ver algo assim" aria-pressed={liked === -1} className={`${btn} ${liked === -1 ? btnOn : ""}`}><Ico d={D.down1} fill={liked === -1} /></button>
                   <button onClick={toggleSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${btn} ${saved ? btnOn : ""}`}><Ico d={D.save} fill={saved} /></button>
+                  <QueueButton id={item.id} className={btn} size={20} />
+                  {nextItem && <button onClick={playNext} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-ln px-4 text-sm font-semibold text-mu hover:bg-sf2">Próximo da fila <Ico d="M6 5v14l9-7zM18 5v14" size={16} /></button>}
                   <a href={item.url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border border-ln px-4 text-sm font-semibold text-mu hover:bg-sf2">
                     {originLabel(item)} <Ico d={D.ext} size={16} />
                   </a>
                 </div>
+                {queue.items.length > 0 && (
+                  <label className="mt-4 flex min-h-8 items-center gap-2 text-sm text-mu">
+                    <input type="checkbox" checked={autoNext} onChange={toggleAuto} className="size-4 accent-[var(--ac)]" />
+                    Tocar o próximo da fila ao terminar ({queue.items.length} em Ver depois)
+                  </label>
+                )}
                 {item.summary && <p className="mt-5 text-sm leading-relaxed text-mu">{item.summary}</p>}
                 {item.kind === "podcast" && (
                   <a href={`https://open.spotify.com/search/${encodeURIComponent(`${item.sourceTitle} ${item.title}`)}`} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-ln px-4 text-sm font-semibold text-mu hover:bg-sf2">
@@ -253,6 +280,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   </button>
                   <button onClick={() => react(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${btn} hidden sm:grid ${liked === 1 ? btnOn : ""}`}><Ico d={D.up1} fill={liked === 1} size={18} /></button>
                   <button onClick={toggleSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${btn} ${saved ? btnOn : ""}`}><Ico d={D.save} fill={saved} size={18} /></button>
+                  <QueueButton id={item.id} className={`${btn} hidden sm:grid`} />
+                  {nextItem && <button aria-label="Próximo da fila" onClick={playNext} className={btn}><Ico d="M6 5v14l9-7zM18 5v14" size={18} /></button>}
                   <button aria-label="Expandir" onClick={() => setMode("full")} className={btn}><Ico d={D.up} size={18} /></button>
                   <button aria-label="Fechar player" onClick={close} className={btn}><Ico d={D.x} size={18} /></button>
                 </div>

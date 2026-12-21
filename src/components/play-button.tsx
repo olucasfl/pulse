@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { markOpened } from "@/lib/actions";
+import { dequeueItem, markOpened } from "@/lib/actions";
 import type { FeedEntry } from "@/lib/types";
 import { usePlayer } from "./player";
 
@@ -10,7 +10,7 @@ export function PlayButton({ item, className, children }: { item: FeedEntry; cla
   const { open } = usePlayer();
   if (item.kind === "news" || item.kind === "community") {
     return (
-      <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => void markOpened(item.id)} className={className}>
+      <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={() => void markOpened(item.id).then(() => dequeueItem(item.id))} className={className}>
         {children}
       </a>
     );

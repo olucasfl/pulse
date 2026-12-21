@@ -79,11 +79,11 @@ export default async function CommunityPage({ searchParams }: PageProps<"/comuni
         <aside aria-label="Filtros" className="lg:sticky lg:top-20 lg:self-start">
           <LiveRefresh />
           <p className="eyebrow mt-4">Idioma</p>
-          <nav aria-label="Filtrar por idioma" className="seg mt-2">
+          <nav aria-label="Filtrar por idioma" className="seg mt-2 !flex !w-full !flex-col !rounded-2xl [&>*]:!rounded-xl">
             {LANGS.map((x) => <Link key={x.key} href={href(x.key, order, fonte)} aria-current={lang === x.key}>{x.label}</Link>)}
           </nav>
           <p className="eyebrow mt-5">Ordem</p>
-          <nav aria-label="Ordenar" className="seg mt-2">
+          <nav aria-label="Ordenar" className="seg mt-2 !flex !w-full !flex-col !rounded-2xl [&>*]:!rounded-xl">
             {ORDERS.map((x) => <Link key={x.key} href={href(lang, x.key, fonte)} aria-current={order === x.key}>{x.label}</Link>)}
           </nav>
           {areas.length > 0 && (

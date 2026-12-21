@@ -8,7 +8,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const step = async (name, fn) => {
   try { await fn(); results.push(["OK", name]); console.log("OK  ", name); }
-  catch (e) { results.push(["FAIL", name, String(e.message).split("\n")[0]]); console.log("FAIL", name, "->", String(e.message).split("\n")[0]); }
+  catch (e) { results.push(["FAIL", name, String(e.message).split("\n")[0]]); console.log("FAIL", name, "->", String(e.message).split("\n").slice(0, process.env.VERBOSE ? 6 : 1).join(" | ")); }
 };
 (async () => {
   const browser = await chromium.launch();
@@ -75,24 +75,30 @@ const step = async (name, fn) => {
     });
     await page.screenshot({ path: `${OUT}/01-inicio-inicial.png` });
   });
+  const sTab = (name) => page.getByRole("tab", { name: new RegExp("^" + name) }).click();
   await step("adiciona fontes pela UI (RSS, podcast, YouTube, site com feed)", async () => {
     await page.goto(APP + "/sources");
+    await sTab("Adicionar");
     for (const url of [`${FX}/feeds/news.xml`, `${FX}/feeds/pod.xml`, `${FX}/feeds/yt.xml`, `${FX}/site`]) {
       await page.getByPlaceholder(/Link, @canal/).fill(url);
       await page.getByRole("button", { name: "Adicionar" }).click();
       await page.waitForTimeout(1500);
     }
+    await sTab("Adicionar");
     await page.getByPlaceholder(/Link, @canal/).fill(`${FX}/feeds/comm.xml`);
     await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.locator("#kind").selectOption("community");
     await page.getByRole("button", { name: "Adicionar" }).click();
     await page.waitForTimeout(1500);
+    await sTab("Minhas");
     if (!/r\/fixture/.test(await page.textContent("body"))) throw new Error("fonte de comunidade não apareceu");
+    await sTab("Adicionar");
     await page.getByPlaceholder(/Link, @canal/).fill(`${FX}/feeds/trends.xml`);
     await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.locator("#kind").selectOption("community");
     await page.getByRole("button", { name: "Adicionar" }).click();
     await page.waitForTimeout(1500);
+    await sTab("Minhas");
     if (!/Google Trends Fixture/.test(await page.textContent("body"))) throw new Error("fonte de tendências não apareceu");
     await page.screenshot({ path: `${OUT}/02-fontes.png`, fullPage: true });
     const body = await page.textContent("body");
@@ -109,6 +115,7 @@ const step = async (name, fn) => {
   });
   await step("catálogo: busca, desativar e ativar persistem", async () => {
     await page.goto(APP + "/sources");
+    await sTab("Catálogo");
     await page.getByRole("switch").first().waitFor();
     const total = await page.getByRole("switch").count();
     if (total < 20) throw new Error("catálogo pequeno demais: " + total);
@@ -120,11 +127,13 @@ const step = async (name, fn) => {
     await sw.click();
     await page.waitForTimeout(1200);
     await page.reload();
+    await sTab("Catálogo");
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
     if ((await page.getByRole("switch", { name: "Tecnoblog", exact: true }).getAttribute("aria-checked")) !== "false") throw new Error("desligar não persistiu");
     await page.getByRole("switch", { name: "Tecnoblog", exact: true }).click();
     await page.waitForTimeout(1200);
     await page.reload();
+    await sTab("Catálogo");
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
     if ((await page.getByRole("switch", { name: "Tecnoblog", exact: true }).getAttribute("aria-checked")) !== "true") throw new Error("ligar não persistiu");
     await page.getByLabel("Buscar fontes").fill("zzzz-nada");
@@ -132,6 +141,7 @@ const step = async (name, fn) => {
   });
   await step("catálogo: filtros e ativar/desativar em massa", async () => {
     await page.goto(APP + "/sources");
+    await sTab("Catálogo");
     await page.getByRole("button", { name: "Comunidade", exact: true }).click();
     await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.getByLabel("Idioma").selectOption("pt");
@@ -145,6 +155,7 @@ const step = async (name, fn) => {
     await page.getByRole("button", { name: /^Desativar as \d+/ }).click();
     await page.waitForTimeout(1500);
     await page.reload();
+    await sTab("Catálogo");
     const after = Number(/(\d+) de \d+ ativas/.exec(await page.textContent("main"))[1]);
     if (after >= mid) throw new Error("desativar em massa não persistiu");
     await page.screenshot({ path: `${OUT}/02b-catalogo.png`, fullPage: true });
@@ -162,19 +173,19 @@ const step = async (name, fn) => {
     await page.goto(APP + "/comunidade");
     await page.getByRole("heading", { name: "O que o pessoal está falando" }).waitFor();
     await page.getByRole("heading", { name: "Mais comentados agora" }).waitFor();
-    const top = page.locator('section[aria-labelledby="top10"] ol > li');
+    const top = page.locator('aside[aria-labelledby="top10"] ol > li');
     const n = await top.count();
     if (n < 3 || n > 10) throw new Error("top 10 com " + n + " itens");
     if (!(await top.first().textContent()).includes("01")) throw new Error("ranking sem numeração");
-    const txt = await page.locator('section[aria-labelledby="top10"]').textContent();
+    const txt = await page.locator('aside[aria-labelledby="top10"]').textContent();
     if (!/1 mil\+ buscas/.test(txt) || !/200\+ buscas/.test(txt)) throw new Error("métrica do Google não apareceu: " + txt.slice(0, 300));
     if (!/Cada fonte mede de um jeito/.test(txt)) throw new Error("falta o aviso de que cada fonte mede diferente");
     // O link do Google Trends não pode abrir o XML do feed: vai para a 1ª notícia ou para uma busca.
-    const hrefs = await page.locator('section[aria-labelledby="top10"] a[href^="http"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+    const hrefs = await page.locator('aside[aria-labelledby="top10"] a[href^="http"]').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
     if (hrefs.some((h) => /feeds\/trends\.xml/.test(h))) throw new Error("link abre o XML do feed: " + hrefs.join(" "));
     if (!hrefs.some((h) => /\/materia\/1$/.test(h))) throw new Error("falta o link da 1ª notícia: " + hrefs.join(" "));
     if (!hrefs.some((h) => /google\.com\/search\?q=assunto/.test(h))) throw new Error("falta o link de busca: " + hrefs.join(" "));
-    if (await page.locator('section[aria-labelledby="top10"] img').count()) throw new Error("cartão de comunidade não deveria ter imagem");
+    if (await page.locator('aside[aria-labelledby="top10"] img').count()) throw new Error("cartão de comunidade não deveria ter imagem");
     if (!(await page.locator("text=Ao vivo").count())) throw new Error("falta o indicador ao vivo");
     // Idioma: abre em Português; as fontes de teste não têm idioma e aparecem em qualquer filtro.
     const pt = page.getByRole("link", { name: "Português", exact: true });
@@ -201,7 +212,7 @@ const step = async (name, fn) => {
     const [popup] = await Promise.all([page.context().waitForEvent("page").catch(() => null), link.click()]);
     if (popup) await popup.close();
     await page.waitForTimeout(800);
-    await page.goto(APP + "/account");
+    await page.goto(APP + "/account?aba=aprendeu");
     await page.getByRole("heading", { name: "O que o Pulse aprendeu" }).waitFor();
     const txt = await page.textContent("main");
     if (!/Fontes que você mais acompanha/.test(txt)) throw new Error("a Conta deveria mostrar o que foi aprendido depois de abrir um item");
@@ -240,14 +251,35 @@ const step = async (name, fn) => {
     await page.goto(APP + "/library");
     await page.screenshot({ path: `${OUT}/05-biblioteca.png`, fullPage: true });
   });
-  await step("player: abre, expande, fecha", async () => {
+  await step("player: curtir/salvar/ver depois dentro, minimizar e navegar sem parar, voltar", async () => {
     await page.goto(APP + "/feed");
-    await page.locator("button:has(img), button:has(svg), button").filter({ hasText: /Episódio|Vídeo/ }).first().click();
-    await page.waitForTimeout(1200);
+    await page.locator("button").filter({ hasText: /Episódio/ }).first().click();
+    const full = page.locator(".stage-page");
+    await full.waitFor();
+    await full.getByRole("button", { name: "Gostei" }).click();
+    await full.getByRole("button", { name: "Salvar", exact: true }).click();
+    await full.getByRole("button", { name: "Ver depois", exact: true }).click();
+    await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/06-player.png` });
+    await full.getByRole("button", { name: "Minimizar player" }).click();
+    await page.getByRole("button", { name: "Abrir player em tela cheia" }).waitFor();
+    const before = await page.locator("audio").count();
+    await page.getByRole("link", { name: /Biblioteca/ }).first().click();
+    await page.waitForURL(/library/);
+    if ((await page.locator("audio").count()) !== before || before !== 1) throw new Error("o player não ficou montado ao navegar");
+    await page.getByRole("button", { name: "Abrir player em tela cheia" }).waitFor();
+    await page.getByRole("tab", { name: /^Ver depois/ }).click();
+    await page.getByRole("list", { name: "Fila Ver depois" }).waitFor();
+    await page.screenshot({ path: `${OUT}/06b-ver-depois.png` });
+    if (!/Episódio/.test(await page.textContent("#painel-lib"))) throw new Error("item não entrou na fila Ver depois");
+    await page.getByRole("button", { name: /^Tirar .* da fila/ }).first().click();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await page.getByRole("tab", { name: /^Ver depois/ }).click();
+    if (/Fila Ver depois/.test(await page.locator("#painel-lib").innerHTML())) throw new Error("remover da fila não persistiu");
   });
   await step("conta: token MCP + chamada real ao /api/mcp", async () => {
-    await page.goto(APP + "/account");
+    await page.goto(APP + "/account?aba=conectar");
     await page.screenshot({ path: `${OUT}/07-conta.png`, fullPage: true });
     await page.getByPlaceholder(/Nome \(ex/).fill("e2e");
     await page.getByRole("button", { name: "Gerar acesso" }).click();
@@ -270,7 +302,7 @@ const step = async (name, fn) => {
     if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
   });
   await step("MCP: preferências de assunto e fontes por conversa", async () => {
-    await page.goto(APP + "/account");
+    await page.goto(APP + "/account?aba=conectar");
     await page.getByPlaceholder(/Nome \(ex/).fill("e2e-write");
     await page.getByLabel("Permissão").selectOption("write");
     await page.getByRole("button", { name: "Gerar acesso" }).click();
@@ -372,7 +404,7 @@ const step = async (name, fn) => {
     if (!list.ok() || !(await list.json()).result.tools.length) throw new Error("MCP com token OAuth falhou");
 
     // aparece em Conta
-    await page.goto(APP + "/account");
+    await page.goto(APP + "/account?aba=conectar");
     await page.getByRole("heading", { name: "Apps conectados" }).waitFor();
     await page.getByText("Cliente E2E").first().waitFor();
     await page.screenshot({ path: `${OUT}/10-apps-conectados.png`, fullPage: true });
@@ -397,7 +429,7 @@ const step = async (name, fn) => {
     await page.waitForURL(/localhost:9\/callback/);
     const t3 = await (await exch({ code: new URL(page.url()).searchParams.get("code"), code_verifier: b.verifier })).json();
     if (!(await rpc(t3.access_token)).ok()) throw new Error("segundo token não funciona");
-    await page.goto(APP + "/account");
+    await page.goto(APP + "/account?aba=conectar");
     await page.getByRole("button", { name: "Revogar acesso de Cliente E2E" }).click();
     await page.getByText("Nenhum app conectado.").waitFor();
     if ((await rpc(t3.access_token)).status() !== 401) throw new Error("token revogado ainda vale");

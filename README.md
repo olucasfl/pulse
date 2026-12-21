@@ -73,3 +73,9 @@ src/proxy.ts         sessão e proteção de rotas
 - A recomendação aprende com o que você abre, assiste, curte e salva (60 dias), sobe itens parecidos de outras fontes, reserva ~15% para exploração e evita repetir a mesma fonte; não há "pessoas parecidas com você" nem sinal de "ignorou" (sem impressões). Veja o DEPLOY.md.
 - A aba Comunidade tem o ranking "Mais comentados agora" (top 10; cada fonte mede de um jeito e é comparada só com ela mesma) e atualiza sozinha. Requer `0009_score.sql` (sem ela a aba abre, sem o ranking). X/Twitter não tem fonte: não há feed público nem API gratuita.
 - Marca em `public/brand` (SVGs claro/escuro/mono, com e sem título, ficha em `/brand`). Gerada por `scripts/make-brand.py` e `scripts/make-icons.cjs`.
+
+## Redesign e "Ver depois"
+
+- Novo shell (trilho lateral + topo em vidro no PC; barra inferior no celular), prateleiras estilo streaming, Comunidade em três colunas, Fontes/Biblioteca/Conta em abas. A aba Trilhas saiu (as tabelas continuam no banco).
+- Player global: continua tocando ao minimizar e ao navegar, tem curtir/não gostei/salvar/Ver depois dentro e guarda o ponto (segundo exato no aparelho + porcentagem no servidor).
+- **Ver depois** é uma fila temporária (diferente de Salvar). Precisa da migração `supabase/migrations/0011_queue.sql`; sem ela o app funciona e o botão só não guarda nada. Sai da fila ao chegar a 90% ou ao abrir a matéria.

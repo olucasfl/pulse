@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
+import { useQueue } from "@/components/queue";
 import { signOut } from "@/lib/actions";
 import { clearOfflineData } from "@/lib/offline";
 
@@ -31,6 +32,7 @@ function Icon({ d, size = 22 }: { d: string; size?: number }) {
 
 export function Nav({ name }: { name: string }) {
   const path = usePathname();
+  const queued = useQueue().items.length;
   // Clique registrado na hora: o item acende e a barra aparece enquanto a tela nova carrega.
   const [going, setGoing] = useState<{ href: string; from: string } | null>(null);
   const pending = going && going.from === path ? going.href : null;
@@ -50,15 +52,16 @@ export function Nav({ name }: { name: string }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[5.5rem] flex-col items-center gap-1 border-r border-ln bg-bg/80 py-5 backdrop-blur-xl md:flex" aria-label="Navegação principal">
         <Link href="/" onClick={go("/")} aria-label="Pulse, início" className="mb-5 grid size-12 place-items-center rounded-2xl transition-transform duration-300 hover:scale-105"><Logo mark /></Link>
         {ITEMS.map((i) => (
-          <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined} aria-label={i.full ?? i.label} className="rail-link">
+          <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined} className="rail-link">
             <Icon d={i.d} />
-            <span aria-hidden>{i.label}</span>
+            <span>{i.label}</span>
+            {i.href === "/library" && queued > 0 && <span className="absolute right-3 top-1.5 grid min-w-4 place-items-center rounded-full bg-ac px-1 font-mono text-[10px] font-bold text-white" aria-label={`${queued} em Ver depois`}>{queued}</span>}
           </Link>
         ))}
         <div className="mt-auto grid justify-items-center gap-2">
-          <Link href={ACCOUNT.href} onClick={go(ACCOUNT.href)} aria-current={active(ACCOUNT.href) ? "page" : undefined} aria-label="Conta" className="rail-link">
+          <Link href={ACCOUNT.href} onClick={go(ACCOUNT.href)} aria-current={active(ACCOUNT.href) ? "page" : undefined} className="rail-link">
             <span className="grid size-8 place-items-center rounded-full bg-ac text-sm font-bold text-white" aria-hidden>{initial}</span>
-            <span aria-hidden>Conta</span>
+            <span>Conta</span>
           </Link>
         </div>
       </aside>
@@ -79,11 +82,11 @@ export function Nav({ name }: { name: string }) {
       </header>
 
       {/* Celular: barra inferior em vidro */}
-      <nav aria-label="Navegação principal" className="glass-2 fixed inset-x-3 bottom-3 z-30 flex rounded-[1.7rem] p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
+      <nav aria-label="Navegação principal" className="glass-2 !bg-[color-mix(in_oklab,var(--bg)_94%,transparent)] fixed inset-x-3 bottom-3 z-30 flex rounded-[1.7rem] p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
         {ITEMS.filter((i) => i.mobile).map((i) => (
           <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.3rem] text-[11px] transition-[background,color] duration-300 ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu"}`}>
-            <Icon d={i.d} />
+            <span className="relative"><Icon d={i.d} />{i.href === "/library" && queued > 0 && <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-ac px-1 font-mono text-[10px] font-bold text-white" aria-label={`${queued} em Ver depois`}>{queued}</span>}</span>
             {i.label}
           </Link>
         ))}

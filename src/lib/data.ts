@@ -352,3 +352,18 @@ export async function getCommunity(
     : rest.sort((a, b) => b.heat - a.heat || b.publishedAt.localeCompare(a.publishedAt));
   return { top: topRows.map(make), list, hasScores: rows.some((r) => r.score != null) };
 }
+
+
+/** Fila "Ver depois" em ordem de entrada. Sem a migração 0011 (coluna ausente), devolve fila vazia. */
+export async function getQueue(db: SupabaseClient, userId: string): Promise<FeedEntry[]> {
+  const { data, error } = await db
+    .from("interactions")
+    .select("liked, saved, progress_pct, queued_at, items(" + COLUMNS + ")")
+    .eq("user_id", userId)
+    .not("queued_at", "is", null)
+    .order("queued_at", { ascending: true })
+    .limit(100)
+    .overrideTypes<{ saved: boolean; liked: -1 | 0 | 1; progress_pct: number; queued_at: string; items: Row | null }[], { merge: false }>();
+  if (error) return [];
+  return (data ?? []).flatMap((r) => (r.items ? [toEntry(r.items, { liked: r.liked, saved: r.saved, progressPct: r.progress_pct })] : []));
+}

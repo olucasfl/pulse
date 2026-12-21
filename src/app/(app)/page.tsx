@@ -5,7 +5,7 @@ import { Compact, Tile } from "@/components/cards";
 import { ShelfSection } from "@/components/section";
 import { RefreshButton } from "@/components/refresh-button";
 import { Suggestions } from "@/components/suggestions";
-import { getBriefing, getSuggestions, loadPrefs } from "@/lib/data";
+import { getBriefing, getQueue, getSuggestions, loadPrefs } from "@/lib/data";
 import { firstName } from "@/lib/name";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,7 +22,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const { data } = await db.auth.getUser();
   // Primeira vez: a pesquisa de preferências vem antes de qualquer coisa. (onboarded === null: banco sem a migração 0007.)
   if ((await loadPrefs(db, data.user!.id)).onboarded === false) redirect("/welcome");
-  const [{ briefing, feed }, suggestions] = await Promise.all([getBriefing(db, data.user!.id), getSuggestions(db, data.user!.id, 3)]);
+  const [{ briefing, feed }, suggestions, later] = await Promise.all([getBriefing(db, data.user!.id), getSuggestions(db, data.user!.id, 3), getQueue(db, data.user!.id)]);
   const name = firstName(data.user!);
   const hello = name ? `${greeting()}, ${name}.` : `${greeting()}.`;
   const fresh = (await searchParams).novo === "1";
@@ -66,6 +66,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </aside>
         )}
       </div>
+      {later.length > 0 && (
+        <ShelfSection title="Ver depois" sub="O que você deixou para ver logo. Sai da fila quando termina." href="/library">
+          {later.map((i) => <Tile key={i.id} item={i} className={W} />)}
+        </ShelfSection>
+      )}
       {resume.length > 0 && (
         <ShelfSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">
           {resume.map((i) => <Tile key={i.id} item={i} className={W} />)}

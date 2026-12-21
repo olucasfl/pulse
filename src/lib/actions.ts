@@ -1,5 +1,6 @@
 "use server";
 
+import { isDone, swapWithNeighbour } from "@/lib/queue";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
@@ -68,9 +69,33 @@ export async function markOpened(itemId: string) {
   await upsertInteraction(itemId, { opened_at: new Date().toISOString() });
 }
 
+// A fila vive em coluna própria (migração 0011): se ela não existir, estas chamadas só falham em silêncio.
+export async function setQueued(itemId: string, on: boolean) {
+  const { db, user } = await requireUser();
+  await db.from("interactions").upsert({ user_id: user.id, item_id: itemId, updated_at: new Date().toISOString(), queued_at: on ? new Date().toISOString() : null }, { onConflict: "user_id,item_id" });
+  revalidatePath("/", "layout");
+}
+
+export async function dequeueItem(itemId: string) {
+  const { db, user } = await requireUser();
+  await db.from("interactions").update({ queued_at: null }).eq("user_id", user.id).eq("item_id", itemId).not("queued_at", "is", null);
+  revalidatePath("/", "layout");
+}
+
+export async function moveQueued(itemId: string, dir: -1 | 1) {
+  const { db, user } = await requireUser();
+  const { data } = await db.from("interactions").select("item_id, queued_at").eq("user_id", user.id).not("queued_at", "is", null).overrideTypes<{ item_id: string; queued_at: string }[], { merge: false }>();
+  const swap = swapWithNeighbour((data ?? []).map((r) => ({ id: r.item_id, queuedAt: r.queued_at })), itemId, dir);
+  if (!swap) return;
+  for (const r of swap) await db.from("interactions").update({ queued_at: r.queuedAt }).eq("user_id", user.id).eq("item_id", r.id);
+  revalidatePath("/", "layout");
+}
+
 export async function setProgress(itemId: string, pct: number, final = false) {
   // Salvamentos periódicos não recarregam as telas; só o último (ao pausar, sair ou fechar) atualiza "Continue de onde parou".
   await upsertInteraction(itemId, { progress_pct: Math.max(0, Math.min(100, Math.round(pct))) }, final);
+  // Concluído: sai da fila "Ver depois".
+  if (final && isDone(pct)) await dequeueItem(itemId);
 }
 
 export async function addSource(_: string | null, fd: FormData): Promise<string | null> {
