@@ -32,7 +32,7 @@ export default async function TracksPage() {
 
       <form action={createTrack} className="mt-6 flex gap-2">
         <input name="title" required maxLength={120} placeholder="Nome da trilha, ex.: História da Igreja" className="min-h-11 min-w-0 flex-1 rounded-xl border border-ln bg-sf px-4 placeholder:text-mu" />
-        <button className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg">Criar</button>
+        <button className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg">Criar</button>
       </form>
 
       {tracks.length === 0 && <p className="mt-8 text-sm text-mu">Nenhuma trilha ainda.</p>}
@@ -44,7 +44,7 @@ export default async function TracksPage() {
           const inTrack = new Set(entries.map((e) => e.items?.id));
           const options = saved.filter((s) => !inTrack.has(s.id));
           return (
-            <section key={t.id} className="rounded-2xl border border-ln bg-sf p-4">
+            <section key={t.id} className="rounded-xl border border-ln bg-sf p-4">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-lg font-semibold">{t.title}</h2>
@@ -54,14 +54,14 @@ export default async function TracksPage() {
                   <button aria-label={`Excluir trilha ${t.title}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Excluir</button>
                 </form>
               </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ln"><div className="h-full bg-gradient-to-r from-ac to-ac2" style={{ width: `${pct}%` }} /></div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ln"><div className="h-full bg-ac" style={{ width: `${pct}%` }} /></div>
               <ol className="mt-3 divide-y divide-ln">
                 {entries.map((e, n) => (
                   <li key={e.id} className="flex items-center gap-3 py-2">
                     <span className="w-6 font-mono text-xs text-mu">{n + 1}</span>
                     <a href={e.items?.url} target="_blank" rel="noopener noreferrer" className={`min-w-0 flex-1 truncate ${e.done ? "text-mu line-through" : ""}`}>{e.items?.title}</a>
                     <form action={setEntryDone.bind(null, e.id, !e.done)}>
-                      <button aria-pressed={e.done} className={`min-h-10 rounded-full border px-3 text-xs ${e.done ? "border-ac2 text-ac2" : "border-ln text-mu hover:bg-sf2"}`}>{e.done ? "Feito" : "Marcar feito"}</button>
+                      <button aria-pressed={e.done} className={`min-h-10 rounded-lg border px-3 text-xs ${e.done ? "border-ac2 text-ac2" : "border-ln text-mu hover:bg-sf2"}`}>{e.done ? "Feito" : "Marcar feito"}</button>
                     </form>
                     <form action={removeEntry.bind(null, e.id)}>
                       <button aria-label="Tirar da trilha" className="grid size-10 place-items-center rounded-xl text-mu hover:bg-sf2">×</button>
@@ -74,7 +74,7 @@ export default async function TracksPage() {
                   <select name="item" aria-label="Item salvo para adicionar" className="min-h-11 min-w-0 flex-1 rounded-xl border border-ln bg-bg2 px-3">
                     {options.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}
                   </select>
-                  <button className="min-h-11 shrink-0 rounded-full border border-ln px-4 font-semibold hover:bg-sf2">Adicionar</button>
+                  <button className="min-h-11 shrink-0 rounded-lg border border-ln px-4 font-semibold hover:bg-sf2">Adicionar</button>
                 </form>
               ) : (
                 <p className="mt-3 text-xs text-mu">Salve itens no Feed para poder adicioná-los aqui.</p>

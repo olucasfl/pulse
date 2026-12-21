@@ -27,15 +27,15 @@ export function Nav({ name }: { name: string }) {
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-ln bg-bg/60 p-4 backdrop-blur md:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-ln bg-bg p-4 md:flex">
         <div className="flex items-center gap-2.5 px-3 pb-5 pt-1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-192.png" alt="" className="size-8 rounded-lg" />
-          <span className="text-lg font-bold tracking-tight">Pulse</span>
+          <span className="display text-2xl font-semibold">Pulse</span>
         </div>
         {ITEMS.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-xl px-3 ${active(i.href) ? "bg-sf2 font-semibold text-tx" : "text-mu hover:bg-sf"}`}>
+            className={`flex min-h-11 items-center gap-3 rounded-lg px-3 ${active(i.href) ? "bg-sf2 font-semibold text-tx shadow-[inset_3px_0_0_var(--ac)]" : "text-mu hover:bg-sf2"}`}>
             <Icon d={i.d} />
             {i.label}
           </Link>
@@ -47,7 +47,7 @@ export function Nav({ name }: { name: string }) {
           </form>
         </div>
       </aside>
-      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-ln bg-bg/85 pb-2 backdrop-blur md:hidden">
+      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-ln bg-bg pb-2 md:hidden">
         {ITEMS.filter((i) => !i.desktopOnly).map((i) => (
           <Link key={i.href} href={i.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active(i.href) ? "font-semibold text-tx" : "text-mu"}`}>
             <Icon d={i.d} />

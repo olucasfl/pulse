@@ -25,13 +25,13 @@ export function OfflinePack({ items }: { items: FeedEntry[] }) {
 
   const mb = result ? Math.max(0.1, result.bytes / 1_048_576).toFixed(1) : null;
   return (
-    <section className="mt-5 rounded-2xl border border-ln bg-sf p-4">
+    <section className="mt-5 rounded-xl border border-ln bg-sf p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-48 flex-1">
           <h2 className="font-semibold">Preparar para voo</h2>
           <p className="text-sm text-mu">Guarda no aparelho suas páginas e os podcasts salvos, para usar sem internet.</p>
         </div>
-        <button onClick={run} disabled={busy} className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg disabled:opacity-60">
+        <button onClick={run} disabled={busy} className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg disabled:opacity-60">
           {busy ? `Guardando ${progress[0]}/${progress[1]}…` : "Preparar"}
         </button>
       </div>

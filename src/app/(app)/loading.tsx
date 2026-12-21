@@ -1,7 +1,7 @@
 export default function Loading() {
   return (
     <main className="mx-auto max-w-7xl" aria-busy="true" aria-label="Carregando">
-      <div className="skeleton mt-6 h-[26rem] rounded-3xl md:h-[30rem]" />
+      <div className="skeleton mt-6 h-[22rem] rounded-xl md:h-[26rem]" />
       <div className="skeleton mt-10 h-6 w-48" />
       <div className="mt-3 flex gap-4 overflow-hidden">
         {Array.from({ length: 4 }, (_, i) => (

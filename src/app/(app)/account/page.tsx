@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { TokenForm } from "@/components/token-form";
 import { UpgradeForm } from "@/components/upgrade-form";
 
-const card = "rounded-2xl border border-ln bg-sf p-4";
-const pill = "min-h-11 rounded-full border border-ln px-4 font-semibold hover:bg-sf2";
+const card = "rounded-xl border border-ln bg-sf p-4";
+const pill = "min-h-11 rounded-lg border border-ln px-4 font-semibold hover:bg-sf2";
 
 export default async function AccountPage() {
   const db = await createClient();
@@ -48,9 +48,9 @@ export default async function AccountPage() {
             <form action={unlinkTelegram}><button className={pill}>Desconectar</button></form>
           </div>
         ) : link?.link_code ? (
-          <a href={`https://t.me/${bot}?start=${link.link_code}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-tx px-5 font-semibold text-bg">Abrir no Telegram e confirmar</a>
+          <a href={`https://t.me/${bot}?start=${link.link_code}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-tx px-5 font-semibold text-bg">Abrir no Telegram e confirmar</a>
         ) : (
-          <form action={startTelegramLink}><button className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg">Conectar Telegram</button></form>
+          <form action={startTelegramLink}><button className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg">Conectar Telegram</button></form>
         )}
       </section>
 

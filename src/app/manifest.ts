@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Vídeos, podcasts e notícias de acordo com o que importa para você.",
     start_url: "/",
     display: "standalone",
-    background_color: "#07080d",
-    theme_color: "#07080d",
+    background_color: "#f6f3ec",
+    theme_color: "#f6f3ec",
     lang: "pt-BR",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

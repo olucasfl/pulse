@@ -17,10 +17,10 @@ export default async function SourcesPage() {
       <h1 className="pt-6 text-3xl font-bold tracking-tight">Fontes</h1>
       <p className="mt-1 text-mu">De onde vêm seus vídeos, podcasts e notícias. Tudo público; você não precisa conectar nenhuma conta.</p>
       {isLocalMode() && <div className="mt-4"><RefreshButton /></div>}
-      <section className="mt-6 rounded-2xl border border-ln bg-sf p-4">
+      <section className="mt-6 rounded-xl border border-ln bg-sf p-4">
         <AddSourceForm />
       </section>
-      <ul className="mt-6 divide-y divide-ln rounded-2xl border border-ln bg-sf">
+      <ul className="mt-6 divide-y divide-ln rounded-xl border border-ln bg-sf">
         {sources.map((s) => (
           <li key={s.id as string} className="flex items-center gap-3 p-4">
             <div className="min-w-0 flex-1">

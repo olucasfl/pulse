@@ -43,12 +43,12 @@ export function AuthForm({ mode, action }: Props) {
           className={field}
         />
         {(message ?? urlError) && <p role="alert" className="text-sm text-warn">{message ?? urlError}</p>}
-        <button disabled={pending} className="min-h-11 rounded-full bg-tx px-5 font-semibold text-bg disabled:opacity-60">
+        <button disabled={pending} className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg disabled:opacity-60">
           {pending ? "Aguarde…" : signup ? "Criar conta" : "Entrar"}
         </button>
       </form>
       <form action={signInGuest}>
-        <button className="min-h-11 w-full rounded-full border border-ln px-5 font-semibold text-tx hover:bg-sf2">Entrar sem conta</button>
+        <button className="min-h-11 w-full rounded-lg border border-ln px-5 font-semibold text-tx hover:bg-sf2">Entrar sem conta</button>
       </form>
       <p className="text-sm text-mu">
         {signup ? "Já tem conta? " : "Ainda não tem conta? "}

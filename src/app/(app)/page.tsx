@@ -22,7 +22,7 @@ export default async function HomePage() {
   if (feed.length === 0) {
     return (
       <main className="mx-auto grid max-w-xl justify-items-center gap-4 pt-20 text-center">
-        <h1 className="text-4xl font-bold tracking-tight"><span className="gradient-text">{greeting()}</span></h1>
+        <h1 className="text-5xl font-semibold">{greeting()}</h1>
         {isLocalMode() ? (
           <>
             <p className="text-mu">Buscando o seu primeiro conteúdo nas fontes padrão. Leva alguns segundos.</p>

@@ -76,7 +76,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           <div
             className={
               mode === "full"
-                ? "fixed inset-0 z-40 overflow-y-auto bg-bg/95 backdrop-blur"
+                ? "fixed inset-0 z-40 overflow-y-auto bg-bg"
                 : "fixed inset-x-0 bottom-16 z-30 px-3 md:bottom-4 md:left-60"
             }
           >
@@ -92,7 +92,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   </button>
                 </div>
                 {isVideo && (
-                  <div className="mt-2 aspect-video overflow-hidden rounded-2xl bg-black">
+                  <div className="mt-2 aspect-video overflow-hidden rounded-xl bg-black">
                     <iframe
                       title={item.title}
                       src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0`}
@@ -104,14 +104,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 )}
                 {!isVideo && item.imageUrl && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.imageUrl} alt="" className="mx-auto mt-2 aspect-square w-full max-w-xs rounded-2xl object-cover" />
+                  <img src={item.imageUrl} alt="" className="mx-auto mt-2 aspect-square w-full max-w-xs rounded-xl object-cover" />
                 )}
                 <p className="mt-5 font-mono text-[11px] uppercase tracking-wider text-mu">{item.sourceTitle}</p>
                 <h2 className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{item.title}</h2>
                 {item.summary && <p className="mt-3 text-sm text-mu">{item.summary}</p>}
               </div>
             ) : (
-              <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-2xl border border-ln bg-bg2/90 p-2.5 backdrop-blur">
+              <div className="mx-auto flex max-w-3xl items-center gap-3 rounded-xl border border-ln bg-bg2 p-2.5 ">
                 <button onClick={() => setMode("full")} aria-label="Abrir player em tela cheia" className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {item.imageUrl ? <img src={item.imageUrl} alt="" className="size-12 rounded-lg object-cover" /> : <span className="size-12 rounded-lg bg-sf2" />}
@@ -146,12 +146,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             )}
             {mode === "full" && (
               <div className="mx-auto mt-5 max-w-2xl px-4">
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-ln bg-sf p-4">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ln bg-sf p-4">
                   <div className="min-w-44 flex-1">
                     <p className="font-semibold">Não carregou ou não toca?</p>
                     <p className="text-xs text-mu">Abra direto na fonte. No celular abre o app; no computador, o site.</p>
                   </div>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
                     {originLabel(item)}
                   </a>
                 </div>

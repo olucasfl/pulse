@@ -5,32 +5,26 @@ import { PlayButton } from "./play-button";
 
 const KIND = { news: "Notícia", video: "Vídeo", podcast: "Podcast" } as const;
 
-/** Destaque do dia: o primeiro item do briefing em tela larga. */
+/** Destaque do dia, em página de jornal: manchete grande em serifa de um lado, imagem do outro. */
 export function Billboard({ item, greeting, count }: { item: FeedEntry; greeting: string; count: number }) {
   const d = dur(item.durationSec);
   const cta = item.kind === "news" ? "Ler agora" : item.kind === "video" ? "Assistir" : "Ouvir";
   return (
-    <section aria-label="Destaque do dia" className="relative isolate -mx-4 mt-0 overflow-hidden md:mx-0 md:mt-6 md:rounded-3xl">
-      <div className="absolute inset-0 -z-10 [&_img]:scale-110 [&_img]:blur-[2px]"><Cover item={item} priority /></div>
-      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-bg via-bg/70 to-bg/10" />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-bg/80 via-transparent to-transparent" />
-      <div className="flex min-h-[26rem] max-w-2xl flex-col justify-end gap-3 px-5 pb-8 pt-24 md:min-h-[30rem] md:px-10 md:pb-10">
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-mu">
-          <span className="gradient-text font-semibold">{greeting}</span> · seu briefing de hoje · {count} itens
-        </p>
-        <h1 className="text-balance text-3xl font-bold leading-[1.05] tracking-tight md:text-5xl">{item.title}</h1>
-        <p className="text-sm text-mu">
-          {KIND[item.kind]} · {item.sourceTitle}{d ? ` · ${d}` : ""}
-        </p>
-        {item.summary && <p className="line-clamp-2 max-w-xl text-mu md:text-lg">{item.summary}</p>}
-        <div className="mt-2 flex flex-wrap gap-2">
+    <section aria-label="Destaque do dia" className="rule mt-2 grid gap-6 pt-5 md:mt-6 md:grid-cols-[1.15fr_1fr] md:gap-10 md:pt-6">
+      <div className="flex flex-col justify-center gap-4 md:order-1">
+        <p className="kicker"><b>{greeting}</b> · seu briefing de hoje · {count} itens</p>
+        <h1 className="text-balance text-4xl font-semibold leading-[1.04] md:text-6xl">{item.title}</h1>
+        {item.summary && <p className="line-clamp-3 max-w-xl text-lg text-mu">{item.summary}</p>}
+        <p className="kicker">{KIND[item.kind]} · {item.sourceTitle}{d ? ` · ${d}` : ""}</p>
+        <div className="mt-1 flex flex-wrap gap-2">
           <PlayButton item={item} className="btn-primary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
             {cta}
           </PlayButton>
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-ghost">Abrir no original</a>
         </div>
       </div>
+      <div className="aspect-video overflow-hidden rounded-xl border md:aspect-[4/3] border-ln md:order-2"><Cover item={item} priority /></div>
     </section>
   );
 }
