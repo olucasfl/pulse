@@ -4,7 +4,13 @@ import { briefingMix, validateAnswers, type Answers } from "./onboarding";
 import { loadTopics } from "./topics";
 import type { FeedEntry } from "./types";
 
-const WINDOW_DAYS = 10;
+/** Janela e limite por tipo: vídeos e podcasts saem de vez em quando e não podem perder a vaga para o fluxo de notícias. */
+const PER_KIND: { kind: FeedEntry["kind"]; days: number; limit: number }[] = [
+  { kind: "news", days: 10, limit: 150 },
+  { kind: "community", days: 10, limit: 80 },
+  { kind: "video", days: 45, limit: 80 },
+  { kind: "podcast", days: 45, limit: 60 },
+];
 
 interface Row {
   id: string;
@@ -57,15 +63,20 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
   const sourceIds = (subs ?? []).map((s) => s.source_id as string);
   if (sourceIds.length === 0) return [];
 
-  const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000).toISOString();
-  const { data } = await db
-    .from("items")
-    .select(COLUMNS)
-    .in("source_id", sourceIds)
-    .gte("published_at", since)
-    .order("published_at", { ascending: false })
-    .limit(300)
-    .overrideTypes<Row[], { merge: false }>();
+  const parts = await Promise.all(
+    PER_KIND.map(({ kind, days, limit }) =>
+      db
+        .from("items")
+        .select(COLUMNS)
+        .in("source_id", sourceIds)
+        .eq("kind", kind)
+        .gte("published_at", new Date(Date.now() - days * 86_400_000).toISOString())
+        .order("published_at", { ascending: false })
+        .limit(limit)
+        .overrideTypes<Row[], { merge: false }>(),
+    ),
+  );
+  const data = parts.flatMap((p) => p.data ?? []);
 
   const [states, topics] = await Promise.all([loadStates(db, userId), loadTopics(db, userId)]);
   const rows = data ?? [];
