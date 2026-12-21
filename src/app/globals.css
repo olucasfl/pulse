@@ -367,16 +367,17 @@ html { scroll-behavior: smooth; }
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(36rem 28rem at 90% 0%, rgb(255 115 88 / .16), transparent 60%), radial-gradient(30rem 24rem at 0% 100%, rgb(143 176 230 / .10), transparent 60%);
 }
-.auth-preview { position: relative; height: 17rem; }
+.auth-preview { position: relative; height: 18.6rem; }
 .auth-card { position: absolute; width: 21rem; max-width: 80%; padding: .9rem 1.1rem; box-shadow: var(--sh2); }
 .auth-card p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .auth-card-a { left: 0; top: 0; z-index: 1; animation: auth-float 7s ease-in-out infinite; }
-.auth-card-b { left: 4rem; top: 5.6rem; z-index: 2; animation: auth-float 8s ease-in-out -2s infinite; }
-.auth-card-c { left: 8rem; top: 11.2rem; z-index: 3; animation: auth-float 9s ease-in-out -4s infinite; }
+.auth-card-b { left: 4rem; top: 6.4rem; z-index: 2; animation: auth-float 8s ease-in-out -2s infinite; }
+.auth-card-c { left: 8rem; top: 12.8rem; z-index: 3; animation: auth-float 9s ease-in-out -4s infinite; }
 @keyframes auth-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.55rem); } }
-.auth-panel { animation: rise .7s var(--e1) both; box-shadow: var(--sh2); }
+.auth-panel { animation: auth-in .7s var(--e1) both; box-shadow: var(--sh2); }
 @media (max-width: 1023px) { .auth-panel { box-shadow: var(--sh1); } .auth-brand { padding-bottom: 1.5rem; } }
 
+@keyframes auth-in { from { transform: translateY(14px); } to { transform: none; } }
 .wiz-step { animation: wiz-in .45s var(--e1) both; }
 @keyframes wiz-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
 .wiz-progress { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .3rem; }
