@@ -1,6 +1,14 @@
 const UA = "PulseBot/0.1 (+https://github.com/olucasfl/pulse)";
 
+/** Só para os testes de ponta a ponta: com PULSE_ONLY_LOCAL_FEEDS=1 nada fora do próprio computador é baixado. */
+export function blockedByTestMode(url: string): boolean {
+  if (process.env.PULSE_ONLY_LOCAL_FEEDS !== "1") return false;
+  const h = new URL(url).hostname;
+  return h !== "localhost" && h !== "127.0.0.1";
+}
+
 export async function fetchText(url: string, timeoutMs = 10_000): Promise<string> {
+  if (blockedByTestMode(url)) throw new Error("rede externa desligada (modo de teste)");
   const res = await fetch(url, {
     headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8, */*;q=0.5" },
     signal: AbortSignal.timeout(timeoutMs),

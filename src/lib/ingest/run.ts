@@ -3,6 +3,7 @@ import { fetchText } from "./fetch";
 import { parseFeed } from "./rss";
 import type { ItemKind, ParsedFeed } from "./types";
 import { cleanCommunitySummary } from "./community";
+import { fillCovers } from "./og";
 
 export interface SourceRow {
   id: string;
@@ -31,10 +32,23 @@ export function toRows(source: SourceRow, feed: ParsedFeed) {
     }));
 }
 
+/** Notícias costumam vir sem capa no feed, mas a página tem uma (og:image). Só buscamos para o que ainda não tem. */
+async function addCovers(db: SupabaseClient, source: SourceRow, rows: ReturnType<typeof toRows>) {
+  const { data: have } = await db.from("items").select("guid, image_url").eq("source_id", source.id).in("guid", rows.map((r) => r.guid));
+  const known = new Map((have ?? []).map((r) => [r.guid as string, r.image_url as string | null]));
+  // Item já salvo com capa: não mexe. Item já salvo sem capa: tenta de novo (e atualiza abaixo).
+  const todo = rows.filter((r) => !r.image_url && !known.get(r.guid));
+  await fillCovers(todo);
+  for (const r of todo) {
+    if (r.image_url && known.has(r.guid)) await db.from("items").update({ image_url: r.image_url }).eq("source_id", source.id).eq("guid", r.guid);
+  }
+}
+
 export async function ingestSource(db: SupabaseClient, source: SourceRow, timeoutMs?: number) {
   try {
     const feed = parseFeed(await fetchText(source.feed_url, timeoutMs));
     const rows = toRows(source, feed);
+    if (source.kind === "news" && rows.length) await addCovers(db, source, rows);
     if (rows.length) {
       const { error } = await db.from("items").upsert(rows, { onConflict: "source_id,guid", ignoreDuplicates: true });
       if (error) throw new Error(error.message);
