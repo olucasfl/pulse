@@ -214,8 +214,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     };
     window.addEventListener("message", onMsg);
-    return () => window.removeEventListener("message", onMsg);
-  }, [item, tick, flush, ended]);
+    pip?.addEventListener("message", onMsg);
+    return () => { window.removeEventListener("message", onMsg); pip?.removeEventListener("message", onMsg); };
+  }, [item, tick, flush, ended, pip]);
 
   useEffect(() => {
     if (!item) return;
@@ -319,7 +320,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const api = docPip();
     if (!api || !item) return;
     try {
-      const w = await api.requestWindow({ width: 380, height: 250 });
+      const w = await api.requestWindow(item.embedId ? { width: 480, height: 460 } : { width: 380, height: 250 });
       for (const sheet of Array.from(document.styleSheets)) {
         try {
           const st = w.document.createElement("style");
@@ -332,12 +333,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       w.document.documentElement.className = document.documentElement.className;
       w.document.body.className = document.body.className;
       w.document.body.style.margin = "0";
-      w.addEventListener("pagehide", () => setPip(null));
+      w.addEventListener("pagehide", () => { setStart(Math.floor(cur.current.sec)); setPip(null); });
+      setStart(Math.floor(cur.current.sec));
       setPip(w);
       setMode("mini");
     } catch { /* o navegador recusou: nada a fazer */ }
   };
-  const closePip = () => { try { pip?.close(); } catch { /* já fechada */ } setPip(null); };
+  const videoFrame = item?.embedId ? (
+    <iframe
+      ref={frame}
+      key={`${item.id}-${pip ? "pip" : "page"}`}
+      title={item.title}
+      src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}`}
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      allowFullScreen
+      onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
+      className="size-full border-0"
+    />
+  ) : null;
+  const closePip = () => { setStart(Math.floor(cur.current.sec)); try { pip?.close(); } catch { /* já fechada */ } setPip(null); };
 
   // ---------- arrastar e encaixar o mini ----------
   const drag = useRef<{ x: number; y: number; box: DOMRect; moved: boolean } | null>(null);
@@ -456,16 +470,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             <div ref={stage} className={full ? (isVideo ? "sticky top-0 z-10 -mx-4 md:-mx-8 lg:static lg:mx-0 lg:col-start-1" : "lg:col-start-1") : ""}>
               {isVideo && (
                 <div className={`aspect-video overflow-hidden bg-black ${full ? "lg:rounded-2xl lg:shadow-[0_30px_80px_-30px_rgb(0_0_0/.9)] lg:ring-1 lg:ring-white/10" : ""}`}>
-                  <iframe
-                    ref={frame}
-                    key={item.id}
-                    title={item.title}
-                    src={`https://www.youtube-nocookie.com/embed/${item.embedId}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}`}
-                    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                    allowFullScreen
-                    onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
-                    className="size-full border-0"
-                  />
+                  {pip ? (
+                    <div className="grid size-full place-items-center p-4 text-center text-sm text-white/70">Tocando na janela flutuante. Feche-a para o vídeo voltar para cá.</div>
+                  ) : videoFrame}
                 </div>
               )}
               {isAudio && (
@@ -608,6 +615,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       )}
       {item && pip && createPortal(
         <div className="theater flex min-h-screen flex-col gap-3 bg-bg p-3">
+          {item.embedId && <div className="aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-black">{videoFrame}</div>}
           <div className="flex items-center gap-3">
             <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-sf2 text-lg"><Art item={item} /></span>
             <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold leading-tight">{item.title}</p><p className="truncate text-xs text-mu">{item.sourceTitle}</p></div>
