@@ -38,6 +38,7 @@ ${[1, 2, 3].map((i) => `<entry><id>t3_c${i}</id><title>Discussão ${i}: o que vo
     if (u.pathname === "/feeds/yt.xml") return send("application/atom+xml", yt);
     if (u.pathname === "/feeds/comm.xml") return send("application/atom+xml", comm);
     if (u.pathname === "/site") return send("text/html", html);
+    { const m = /^\/materia\/(\d+)$/.exec(u.pathname); if (m) return send("text/html", `<html><head><meta property="og:image" content="/img/og${m[1]}.svg"><title>Matéria ${m[1]}</title></head><body>texto</body></html>`); }
     if (u.pathname === "/feeds/broken.xml") return send("text/html", "<html>não é feed</html>");
     if (u.pathname.startsWith("/img/")) return send("image/svg+xml", svg("#" + ((u.pathname.length * 99991) % 0xffffff).toString(16).padStart(6, "0")));
     if (u.pathname.startsWith("/audio/")) {

@@ -156,6 +156,9 @@ const step = async (name, fn) => {
     await page.goto(APP + "/feed");
     const body = await page.textContent("body");
     for (const t of ["Notícia 1", "Episódio 1", "Vídeo 1"]) if (!body.includes(t)) throw new Error("falta " + t);
+    // Notícia 2 vem sem capa no feed: a coleta tem que ter achado a og:image da página.
+    const capa = await page.locator("article, li, div").filter({ hasText: "Notícia 2: o que mudou hoje" }).locator('img[src*="/img/og2"]').count();
+    if (!capa) throw new Error("notícia sem capa no feed não ganhou a og:image da página");
     await page.screenshot({ path: `${OUT}/03-feed.png`, fullPage: true });
   });
   await step("remover fonte própria tira os itens dela", async () => {
