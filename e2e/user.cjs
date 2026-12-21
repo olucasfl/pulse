@@ -194,6 +194,22 @@ const step = async (name, fn) => {
     if (!capa) throw new Error("notícia sem capa no feed não ganhou a og:image da página");
     await page.screenshot({ path: `${OUT}/03-feed.png`, fullPage: true });
   });
+  await step("o Pulse aprende com o que abro e mostra na Conta; dá para limpar", async () => {
+    await page.goto(APP + "/feed");
+    const link = page.locator("article a[target=_blank]").first();
+    await link.waitFor();
+    const [popup] = await Promise.all([page.context().waitForEvent("page").catch(() => null), link.click()]);
+    if (popup) await popup.close();
+    await page.waitForTimeout(800);
+    await page.goto(APP + "/account");
+    await page.getByRole("heading", { name: "O que o Pulse aprendeu" }).waitFor();
+    const txt = await page.textContent("main");
+    if (!/Fontes que você mais acompanha/.test(txt)) throw new Error("a Conta deveria mostrar o que foi aprendido depois de abrir um item");
+    await page.getByRole("button", { name: "Limpar o que o Pulse aprendeu" }).click();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    if (!/Ainda não aprendeu nada/.test(await page.textContent("main"))) throw new Error("limpar não zerou o aprendizado");
+  });
   await step("remover fonte própria tira os itens dela", async () => {
     await page.goto(APP + "/sources");
     await page.getByRole("button", { name: /^Remover r\/fixture/ }).click();
@@ -305,6 +321,8 @@ const step = async (name, fn) => {
     if (r.err || !/fonte nova criada/.test(r.text)) throw new Error("add_source: " + r.text);
     r = await tool("add_source", { source: `${FX}/feeds/pod.xml?via=mcp` });
     if (r.err || !/já existia/.test(r.text)) throw new Error("add_source repetido deveria só religar: " + r.text);
+    r = await tool("suggest_sources", {});
+    if (r.err) throw new Error("suggest_sources: " + r.text);
     r = await tool("refresh_now", {});
     if (r.err || !/fontes atualizadas|em dia/.test(r.text)) throw new Error("refresh_now: " + r.text);
     r = await tool("search_podcasts", { query: "flow" });

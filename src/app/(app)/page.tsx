@@ -4,7 +4,8 @@ import { Billboard } from "@/components/billboard";
 import { ItemCard } from "@/components/item-card";
 import { RefreshButton } from "@/components/refresh-button";
 import { RowSection } from "@/components/row-section";
-import { getBriefing, loadPrefs } from "@/lib/data";
+import { Suggestions } from "@/components/suggestions";
+import { getBriefing, getSuggestions, loadPrefs } from "@/lib/data";
 import { firstName } from "@/lib/name";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,7 +24,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const { data } = await db.auth.getUser();
   // Primeira vez: a pesquisa de preferências vem antes de qualquer coisa. (onboarded === null: banco sem a migração 0007.)
   if ((await loadPrefs(db, data.user!.id)).onboarded === false) redirect("/welcome");
-  const { briefing, feed } = await getBriefing(db, data.user!.id);
+  const [{ briefing, feed }, suggestions] = await Promise.all([getBriefing(db, data.user!.id), getSuggestions(db, data.user!.id, 3)]);
   const name = firstName(data.user!);
   const hello = name ? `${greeting()}, ${name}.` : `${greeting()}.`;
   const fresh = (await searchParams).novo === "1";
@@ -39,6 +40,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     );
   }
 
+  const suggestionViews = suggestions.map((x) => ({ id: x.source.id, title: x.source.title, kind: x.source.kind, category: x.source.category, lang: x.source.lang, reason: x.reason }));
   const [hero, ...restBriefing] = briefing;
   const used = new Set(briefing.map((b) => b.id));
   const resume = feed.filter((f) => f.progressPct > 0 && f.progressPct < 100);
@@ -66,6 +68,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </ol>
         </section>
       )}
+      <Suggestions compact items={suggestionViews} />
       {resume.length > 0 && (
         <RowSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">
           {resume.map((i) => <ItemCard key={i.id} item={i} className={W} />)}

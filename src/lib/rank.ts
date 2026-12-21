@@ -1,4 +1,5 @@
 import type { ItemKind } from "./ingest/types";
+import { interestEffect, type Profile } from "./interest";
 import { topicEffect, type Topic } from "./topics";
 
 export interface Candidate {
@@ -10,6 +11,8 @@ export interface Candidate {
   text?: string;
   /** Só o título: serve para achar a mesma história em várias fontes. */
   title?: string;
+  /** Categoria da fonte (ex.: "Fé"): entra no perfil de interesse. */
+  category?: string | null;
 }
 
 export interface ItemState {
@@ -29,6 +32,8 @@ export interface RankContext {
   topics?: Topic[];
   /** Fontes diferentes que cobrem a mesma história (só notícias): quanto mais gente cobre, mais importante. */
   coverage?: Map<string, number>;
+  /** O que a pessoa assiste (aprendido do histórico): sobe ou desce itens parecidos, sem esconder nada. */
+  interest?: Profile;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -89,7 +94,7 @@ export function score(c: Candidate, ctx: RankContext): number {
   const explore = seeded(c.id + ctx.daySeed) * 0.25; // descoberta: empurra itens fora do padrão
   const s = ctx.states.get(c.id);
   const covered = clamp(((ctx.coverage?.get(c.id) ?? 1) - 1) * 0.3, 0, 0.9); // 2 fontes +0.3, 4 ou mais +0.9
-  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? [], c.kind === "community").delta : 0);
+  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? [], c.kind === "community").delta : 0) + interestEffect(c, ctx.interest);
   if (s) {
     if (s.progressPct >= 100) v -= 0.7; // já concluído
     else if (s.progressPct > 0) v += 0.2; // em andamento: não é "ignorado"

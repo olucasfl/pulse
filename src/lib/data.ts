@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { affinityFromStates, pickBriefing, rank, storyCoverage, type ItemState } from "./rank";
 import { briefingMix, validateAnswers, type Answers } from "./onboarding";
 import { loadTopics } from "./topics";
+import { buildProfile, EMPTY_PROFILE, interestReason, suggestSources, type Profile, type Signal, type Suggestion } from "./interest";
 import { fixTrendsUrl, heatMap, metricLabel, topCommented } from "./community-rank";
 import type { FeedEntry } from "./types";
 
@@ -29,7 +30,7 @@ interface Row {
   embed_id: string | null;
   duration_sec: number | null;
   published_at: string;
-  sources: { title: string; lang: "pt" | "en" | null } | null;
+  sources: { title: string; lang: "pt" | "en" | null; category?: string | null } | null;
 }
 
 function toEntry(r: Row, st?: ItemState): FeedEntry {
@@ -54,7 +55,7 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
   };
 }
 
-const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title, lang)";
+const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title, lang, category)";
 
 async function loadStates(db: SupabaseClient, userId: string): Promise<Map<string, ItemState>> {
   const { data } = await db.from("interactions").select("item_id, liked, saved, progress_pct").eq("user_id", userId);
@@ -84,20 +85,61 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
   );
   const data = parts.flatMap((p) => p.data ?? []);
 
-  const [states, topics] = await Promise.all([loadStates(db, userId), loadTopics(db, userId)]);
+  const [states, topics, profile] = await Promise.all([loadStates(db, userId), loadTopics(db, userId), loadProfile(db, userId)]);
   const rows = data ?? [];
   const ranked = rank(
-    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, title: r.title, kind: r.kind, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}` })),
+    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, title: r.title, kind: r.kind, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}`, category: r.sources?.category ?? null })),
     {
       now: new Date(),
       states,
       sourceAffinity: affinityFromStates(rows.map((r) => ({ id: r.id, sourceId: r.source_id })), states),
       daySeed: new Date().toISOString().slice(0, 10),
       topics,
+      interest: profile,
       coverage: storyCoverage(rows.map((r) => ({ id: r.id, sourceId: r.source_id, kind: r.kind, title: r.title }))),
     },
   );
-  return ranked.map((r) => toEntry(r, states.get(r.id)));
+  return ranked.map((r) => ({ ...toEntry(r, states.get(r.id)), why: interestReason({ text: r.text, sourceTitle: r.sources?.title }, profile) }));
+}
+
+const LEARN_DAYS = 60;
+
+/** Interações dos últimos 60 dias com os dados do item e da fonte. Sem o que a pessoa fez, o Pulse não aprende nada. */
+export async function loadSignals(db: SupabaseClient, userId: string, now = new Date()): Promise<Signal[]> {
+  const since = new Date(now.getTime() - LEARN_DAYS * 86_400_000).toISOString();
+  const { data, error } = await db
+    .from("interactions")
+    .select("liked, saved, progress_pct, opened_at, updated_at, items(id, kind, title, summary, source_id, sources(title, category))")
+    .eq("user_id", userId)
+    .gte("updated_at", since)
+    .order("updated_at", { ascending: false })
+    .limit(400)
+    .overrideTypes<{ liked: -1 | 0 | 1; saved: boolean; progress_pct: number; opened_at: string | null; updated_at: string; items: { id: string; kind: Signal["kind"]; title: string; summary: string | null; source_id: string; sources: { title: string; category: string | null } | null } | null }[], { merge: false }>();
+  if (error) return [];
+  return (data ?? []).flatMap((r) =>
+    r.items
+      ? [{
+          itemId: r.items.id, sourceId: r.items.source_id, sourceTitle: r.items.sources?.title ?? "", category: r.items.sources?.category ?? null,
+          kind: r.items.kind, title: r.items.title, summary: r.items.summary, at: r.opened_at ?? r.updated_at,
+          opened: Boolean(r.opened_at), progressPct: r.progress_pct, liked: r.liked, saved: r.saved,
+        }]
+      : [],
+  );
+}
+
+export async function loadProfile(db: SupabaseClient, userId: string): Promise<Profile> {
+  try {
+    return buildProfile(await loadSignals(db, userId));
+  } catch {
+    return EMPTY_PROFILE;
+  }
+}
+
+/** Fontes do catálogo, ainda não ligadas, que combinam com o que a pessoa assiste. */
+export async function getSuggestions(db: SupabaseClient, userId: string, limit = 6): Promise<Suggestion[]> {
+  const [profile, sources] = await Promise.all([loadProfile(db, userId), getSources(db, userId)]);
+  // Fontes que outras pessoas adicionaram à mão não são sugeridas.
+  return suggestSources(profile, sources.filter((s) => !s.custom), { limit });
 }
 
 /** Respostas da pesquisa de preferências (null se a pessoa ainda não fez). */
