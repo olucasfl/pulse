@@ -154,6 +154,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
                     {originLabel(item)}
                   </a>
+                  {item.kind === "podcast" && (
+                    <a href={`https://open.spotify.com/search/${encodeURIComponent(`${item.sourceTitle} ${item.title}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg border border-ln bg-sf2 px-4 text-sm font-semibold hover:bg-white/15">
+                      Procurar no Spotify
+                    </a>
+                  )}
                 </div>
               </div>
             )}

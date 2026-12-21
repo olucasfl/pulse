@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { affinityFromStates, pickBriefing, rank, type ItemState } from "./rank";
+import { affinityFromStates, pickBriefing, rank, storyCoverage, type ItemState } from "./rank";
 import { briefingMix, validateAnswers, type Answers } from "./onboarding";
 import { loadTopics } from "./topics";
 import type { FeedEntry } from "./types";
@@ -18,7 +18,7 @@ interface Row {
   embed_id: string | null;
   duration_sec: number | null;
   published_at: string;
-  sources: { title: string } | null;
+  sources: { title: string; lang: "pt" | "en" | null } | null;
 }
 
 function toEntry(r: Row, st?: ItemState): FeedEntry {
@@ -26,6 +26,7 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
     id: r.id,
     sourceId: r.source_id,
     sourceTitle: r.sources?.title ?? "",
+    lang: r.sources?.lang ?? null,
     kind: r.kind,
     title: r.title,
     url: r.url,
@@ -41,7 +42,7 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
   };
 }
 
-const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title)";
+const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title, lang)";
 
 async function loadStates(db: SupabaseClient, userId: string): Promise<Map<string, ItemState>> {
   const { data } = await db.from("interactions").select("item_id, liked, saved, progress_pct").eq("user_id", userId);
@@ -69,13 +70,14 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
   const [states, topics] = await Promise.all([loadStates(db, userId), loadTopics(db, userId)]);
   const rows = data ?? [];
   const ranked = rank(
-    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}` })),
+    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, title: r.title, kind: r.kind, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}` })),
     {
       now: new Date(),
       states,
       sourceAffinity: affinityFromStates(rows.map((r) => ({ id: r.id, sourceId: r.source_id })), states),
       daySeed: new Date().toISOString().slice(0, 10),
       topics,
+      coverage: storyCoverage(rows.map((r) => ({ id: r.id, sourceId: r.source_id, kind: r.kind, title: r.title }))),
     },
   );
   return ranked.map((r) => toEntry(r, states.get(r.id)));

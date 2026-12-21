@@ -4,6 +4,7 @@ export interface FeedEntry {
   id: string;
   sourceId: string;
   sourceTitle: string;
+  lang: "pt" | "en" | null;
   kind: ItemKind;
   title: string;
   url: string;

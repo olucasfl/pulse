@@ -8,12 +8,14 @@ import { clearOfflineData } from "@/lib/offline";
 
 const ITEMS = [
   { href: "/", label: "Início", d: "M4 11l8-7 8 7v9h-5v-6H9v6H4z" },
-  { href: "/feed", label: "Feed", d: "M4 6h16M4 12h16M4 18h10" },
+  { href: "/noticias", label: "Notícias", d: "M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM18 9h2v9a2 2 0 0 1-2 2M8 8h7M8 12h7M8 16h4" },
+  { href: "/assistir", label: "Vídeos e podcasts", short: "Assistir", d: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 9.5v5l4.5-2.5z" },
+  { href: "/feed", label: "Tudo", d: "M4 6h16M4 12h16M4 18h10", desktopOnly: true },
   { href: "/library", label: "Biblioteca", d: "M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" },
   { href: "/tracks", label: "Trilhas", d: "M5 4v16M5 5h11l-2 3.5 2 3.5H5", desktopOnly: true },
   { href: "/sources", label: "Fontes", d: "M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14M6 19h.01" },
   { href: "/account", label: "Conta", d: "M12 4a4 4 0 1 0 .01 0M4 21a8 8 0 0 1 16 0" },
-] as { href: string; label: string; d: string; desktopOnly?: boolean }[];
+] as { href: string; label: string; d: string; desktopOnly?: boolean; short?: string }[];
 
 function Icon({ d }: { d: string }) {
   return (
@@ -51,7 +53,7 @@ export function Nav({ name }: { name: string }) {
           <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[11px] transition-[background,color] duration-300 ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu"}`}>
             <Icon d={i.d} />
-            {i.label}
+            {i.short ?? i.label}
           </Link>
         ))}
       </nav>

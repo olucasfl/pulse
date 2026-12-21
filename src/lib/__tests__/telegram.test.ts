@@ -3,7 +3,7 @@ import { escapeHtml, formatItem, itemKeyboard } from "../telegram";
 import type { FeedEntry } from "../types";
 
 const entry = (over: Partial<FeedEntry> = {}): FeedEntry => ({
-  id: "11111111-1111-1111-1111-111111111111", sourceId: "s", sourceTitle: "Fonte <X>", kind: "news",
+  id: "11111111-1111-1111-1111-111111111111", sourceId: "s", sourceTitle: "Fonte <X>", lang: "pt", kind: "news",
   title: "A & B <script>", url: "https://x.com/a?b=1&c=2", summary: "resumo", imageUrl: null, mediaUrl: null, embedId: null,
   durationSec: null, publishedAt: "2026-12-20T10:00:00Z", liked: 0, saved: false, progressPct: 0, ...over,
 });

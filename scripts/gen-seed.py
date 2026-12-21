@@ -104,7 +104,7 @@ S = [
  (N,"Aleteia (EN)","https://aleteia.org/feed/","Fé","en",0),
  # ---- Vídeos (canais do YouTube)
  (V,"Kurzgesagt",YT+"UCsXVk37bltHxD1rDPwtNM8Q","Ciência","en",1),
- (V,"Veritasium",YT+"UCHnyfMqiRRG1u-2MsSQLbXA","Ciência","en",1),
+ (V,"Veritasium",YT+"UCHnyfMqiRRG1u-2MsSQLbXA","Ciência","en",0),
  (V,"Fireship",YT+"UCsBjURrPoezykLs9EqgamOA","Programação","en",1),
  (V,"3Blue1Brown",YT+"UCYO_jab_esuFRV4b17AJtAw","Ciência","en",0),
  (V,"Vsauce",YT+"UC6nSFpj9HTCZ5t-N3Rm3-HA","Ciência","en",0),
@@ -118,9 +118,9 @@ S = [
  (V,"Johnny Harris",YT+"UCmGSJVG3mCRXVOP4yZrU1Dw","Mundo","en",0),
  (V,"Vox",YT+"UCLXo7UDZvByw2ixzpQCufnA","Mundo","en",0),
  (V,"TED",YT+"UCAuUUnT6oDeKwE6v1NGQxug","Cultura","en",0),
- (V,"BBC News",YT+"UC16niRr50-MSBwiO3YDb3RA","Mundo","en",0),
- (V,"DW News",YT+"UCknLrEdhRCp1aegoMqRaCZg","Mundo","en",0),
- (V,"Al Jazeera English",YT+"UCNye-wNBqNL5ZzHSJj3l8Bg","Mundo","en",0),
+ (V,"BBC News",YT+"UC16niRr50-MSBwiO3YDb3RA","Notícias em vídeo","en",0),
+ (V,"DW News",YT+"UCknLrEdhRCp1aegoMqRaCZg","Notícias em vídeo","en",0),
+ (V,"Al Jazeera English",YT+"UCNye-wNBqNL5ZzHSJj3l8Bg","Notícias em vídeo","en",0),
  (V,"MKBHD",YT+"UCBJycsmduvYEL83R_U4JriQ","Tecnologia","en",0),
  (V,"Linus Tech Tips",YT+"UCXuqSBlHAE6Xw-yeJA0Tunw","Tecnologia","en",0),
  (V,"Traversy Media",YT+"UC29ju8bIPH5as8OGnQzwJyA","Programação","en",0),
@@ -132,8 +132,6 @@ S = [
  (V,"Ali Abdaal",YT+"UCoOae5nYA7VqaXzerajD0lg","Cultura","en",0),
  # ---- Podcasts
  (P,"NerdCast","https://jovemnerd.com.br/feed-nerdcast/","Cultura","pt",1),
- (P,"Braincast","https://jovemnerd.com.br/feed-braincast/","Tecnologia","pt",0),
- (P,"Scicast","https://jovemnerd.com.br/feed-scicast/","Ciência","pt",0),
  (P,"Anticast","https://jovemnerd.com.br/feed-anticast/","Cultura","pt",0),
  (P,"Hipsters Ponto Tech","https://hipsters.tech/feed/podcast/","Programação","pt",0),
  (P,"Lex Fridman","https://lexfridman.com/feed/podcast/","Cultura","en",0),
@@ -194,6 +192,47 @@ S = [
  (C,"Reddit r/formula1",RD("formula1"),"Esportes","en",0),
  (C,"Reddit r/Catholicism",RD("Catholicism"),"Fé","en",0),
  (C,"Reddit r/Christianity",RD("Christianity"),"Fé","en",0),
+
+ # ---- Vídeos e podcasts em português (canais conferidos pelo título do feed em dez/2026)
+ (V,"Flow Podcast",YT+"UC4ncvgh5hFr5O83MH7-jRJg","Cultura","pt",1),
+ (V,"Podpah TV",YT+"UCj9R9rOhl81fhnKxBpwJ-yw","Cultura","pt",0),
+ (V,"Atila Iamarino",YT+"UCSTlOTcyUmzvhQi6F8lFi5w","Ciência","pt",1),
+ (V,"Ciência Todo Dia",YT+"UCn9Erjy00mpnWeLnRqhsA1g","Ciência","pt",1),
+ (V,"SpaceToday",YT+"UCqswZBBNkoW9AiiYuVV-6xA","Ciência","pt",0),
+ (V,"Meteoro Brasil",YT+"UCk5BcU1rOy6hepflk7_q_Pw","Cultura","pt",0),
+ (V,"História em Meia Hora",YT+"UCaXccGl0eQT2DnP3VAH40DQ","Cultura","pt",0),
+ (V,"Nerdologia",YT+"UClu474HMt895mVxZdlIHXEA","Cultura","pt",0),
+ (V,"Jovem Nerd Universe",YT+"UCYhcqPZ1MmEcuTYhRZkyDlA","Cultura","pt",0),
+ (V,"Nath Finanças",YT+"UCmhzmQBdXP9TeRtpQ-iWSPg","Economia","pt",0),
+ (V,"PrimoCast",YT+"UCfMA8s_QXPPcuOTjTDFb4vA","Economia","pt",0),
+ (V,"Brazil Journal (vídeos)",YT+"UCitcBG_14yPhOxpA7xkteug","Economia","pt",0),
+ (V,"Tecnoblog (vídeos)",YT+"UCqpNnEzmmlzBfdy3X0eMOMg","Tecnologia","pt",1),
+ (V,"Canaltech (vídeos)",YT+"UC_bXJnsgwOqEPA_-6N6faKw","Tecnologia","pt",0),
+ (V,"Olhar Digital (vídeos)",YT+"UCGV72aVJuWP0QPNGH4YgIww","Tecnologia","pt",0),
+ (V,"TecMundo (vídeos)",YT+"UCdmGjywrxeOPfC7vDllmSgQ","Tecnologia","pt",0),
+ (V,"Gameplayrj",YT+"UCJAbkIY17zAmCTNQHH0bQoQ","Games","pt",0),
+ (V,"Padre Reginaldo Manzotti",YT+"UCLOqStDCKZNvN_8Oqu2emGA","Fé","pt",0),
+ (V,"Word on Fire",YT+"UCeWNza4IvFXpVYANBcTXNFg","Fé","en",0),
+ (V,"BBC News Brasil (vídeos)",YT+"UCthbIFAxbXTTQEC7EcQvP1Q","Notícias em vídeo","pt",0),
+ (V,"DW Brasil (vídeos)",YT+"UCkJ8uPxz6UvoI6ihgQJZnww","Notícias em vídeo","pt",0),
+ (V,"CNN Brasil (vídeos)",YT+"UCvdwhh_fDyWccR42-rReZLw","Notícias em vídeo","pt",0),
+ (V,"Poder360 (vídeos)",YT+"UCFCiSRbCVwQ_BQaDQBYxN_A","Notícias em vídeo","pt",0),
+ (P,"Flow Podcast (áudio)","https://feeds.blubrry.com/feeds/flowpdc.xml","Cultura","pt",1),
+ (P,"Podpah","https://anchor.fm/s/57bd30d8/podcast/rss","Cultura","pt",0),
+ (P,"Mamilos","https://anchor.fm/s/10b948e30/podcast/rss","Cultura","pt",0),
+ (P,"Mano a Mano","https://feeds.megaphone.fm/GLT5279624272","Cultura","pt",0),
+ (P,"Naruhodo","https://feeds.simplecast.com/hwQVm5gy","Ciência","pt",1),
+ (P,"Scicast","https://www.omnycontent.com/d/playlist/f7f86f6a-2fbd-4ac7-ab53-b01900e5d187/29a40f8a-f647-4a82-b434-b03f00cd7866/638fd98e-8c28-49db-9cab-b03f00cd788c/podcast.rss","Ciência","pt",0),
+ (P,"Ciência Pop","https://www.omnycontent.com/d/playlist/b04d3ae5-22c4-41b6-b20a-aa54000ba759/4fafd5fe-3204-4886-b15e-adc600b99e16/6c28fd86-58c2-44a1-ab3a-adc600bf23f8/podcast.rss","Ciência","pt",0),
+ (P,"Braincast","https://www.omnycontent.com/d/playlist/651a251e-06e1-47e0-9336-ac5a00f41628/fc243b66-f34c-4656-9042-acd400edcca5/d4c8e398-446c-447a-ad41-acd400edccc1/podcast.rss","Tecnologia","pt",0),
+ (P,"Podcast Canaltech","https://www.omnycontent.com/d/playlist/8e2ec6fb-1858-4110-9c6f-adb80168a6ab/866d8fb7-bcb0-4891-9e19-adb900df945d/827d466f-d5ef-4e48-a4c6-adb900df9475/podcast.rss","Tecnologia","pt",0),
+ (P,"Tecnocast (Tecnoblog)","https://anchor.fm/s/1075f6ce0/podcast/rss","Tecnologia","pt",0),
+ (P,"Os Sócios Podcast","https://anchor.fm/s/4c46462c/podcast/rss","Economia","pt",0),
+ (P,"O Assunto (g1)","https://www.omnycontent.com/d/playlist/651a251e-06e1-47e0-9336-ac5a00f41628/04561b43-753d-4784-8e19-ac8b00e86411/3036d550-85b2-4301-b1e4-ac8b00e8641f/podcast.rss","Brasil","pt",1),
+ (P,"Rádio Novelo Apresenta","https://feeds.acast.com/public/shows/6b21a70d9135df291aaef049","Cultura","pt",0),
+ (P,"Café Brasil","https://www.omnycontent.com/d/playlist/b04d3ae5-22c4-41b6-b20a-aa54000ba759/2b8af1bb-79ea-494f-bbda-af1500af4992/9331059a-c357-45b2-ad49-af1500bec8e9/podcast.rss","Cultura","pt",0),
+ (P,"Café com Deus Pai","https://feeds.megaphone.fm/ZIONCOMERCIODELIVROSOUTROSLTDA2312146188","Fé","pt",0),
+ (P,"Christo Nihil Praeponere (Padre Paulo Ricardo)","https://anchor.fm/s/e81d4a00/podcast/rss","Fé","pt",0),
  (C,"Hacker News (primeira página)","https://hnrss.org/frontpage","Programação","en",1),
  (C,"Hacker News (melhores)","https://hnrss.org/best","Programação","en",0),
  (C,"Hacker News (Show HN)","https://hnrss.org/show","Programação","en",0),
@@ -217,9 +256,11 @@ urls = [s[2] for s in S]
 assert len(urls) == len(set(urls)), [u for u in urls if urls.count(u) > 1]
 rows = ",\n".join(f"  ({q(k)}, {q(t)}, {q(u)}, {q(c)}, {q(l)}, {'true' if d else 'false'})" for k, t, u, c, l, d in S)
 open("supabase/seed.sql", "w").write(f"""-- GERADO por scripts/gen-seed.py: edite o script, não este arquivo.
--- Catálogo de fontes públicas. Os endereços NÃO foram testados a partir daqui (sem acesso à internet):
+-- Catálogo de fontes públicas. Canais do YouTube e podcasts em português foram conferidos na internet; o resto não:
 -- a coleta grava o erro de cada fonte em sources.last_error e a tela Fontes mostra "falhou na última coleta".
 -- is_default = pacote inicial: o que cada conta nova já recebe ligado. O resto fica no catálogo, para ligar em Fontes.
+-- Feeds antigos trocados por endereços conferidos (as assinaturas deles somem junto).
+delete from public.sources where created_by is null and feed_url in ('https://jovemnerd.com.br/feed-braincast/', 'https://jovemnerd.com.br/feed-scicast/');
 insert into public.sources (kind, title, feed_url, category, lang, is_default) values
 {rows}
 on conflict (feed_url) do update set

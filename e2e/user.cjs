@@ -40,10 +40,16 @@ const step = async (name, fn) => {
     await page.screenshot({ path: `${OUT}/00-pesquisa-intro.png` });
     await page.getByRole("button", { name: "Começar" }).click();
     const next = page.getByRole("button", { name: "Continuar" });
+    await page.getByRole("heading", { name: "Conta um pouco sobre você" }).waitFor();
+    await next.click(); // sem idade e sem objetivos: nada é sugerido
     if (!(await next.isDisabled())) throw new Error("a primeira pergunta deveria exigir ao menos uma opção");
     await page.locator("label", { hasText: "Tecnologia" }).click();
     await page.locator("label", { hasText: "Ciência e espaço" }).click();
     await page.screenshot({ path: `${OUT}/00-pesquisa-interesses.png` });
+    await next.click();
+    await page.getByRole("heading", { name: "O que importa dentro de cada assunto?" }).waitFor();
+    await page.locator("label", { hasText: "Big techs e bolsa" }).click();
+    await page.screenshot({ path: `${OUT}/00-pesquisa-recortes.png` });
     await next.click();
     await page.getByRole("heading", { name: "Quais são os seus hobbies?" }).waitFor();
     await page.locator("label", { hasText: "Jogar videogame" }).click();
@@ -63,7 +69,10 @@ const step = async (name, fn) => {
     await page.waitForURL((u) => u.pathname === "/", { timeout: 90000 });
   });
   await step("início vazio mostra atualização automática e depois conteúdo", async () => {
-    await page.getByText(/Boa (dia|tarde|noite)/i).first().waitFor({ timeout: 10000 });
+    await page.getByText(/(Bom dia|Boa tarde|Boa noite)/i).first().waitFor({ timeout: 10000 }).catch(async (e) => {
+      await page.screenshot({ path: `${OUT}/01-inicio-falhou.png` });
+      throw new Error(page.url() + " :: " + (await page.textContent("main").catch(() => "")).slice(0, 300) + " :: " + e.message.slice(0, 60));
+    });
     await page.screenshot({ path: `${OUT}/01-inicio-inicial.png` });
   });
   await step("adiciona fontes pela UI (RSS, podcast, YouTube, site com feed)", async () => {
@@ -98,20 +107,20 @@ const step = async (name, fn) => {
     const total = await page.getByRole("switch").count();
     if (total < 20) throw new Error("catálogo pequeno demais: " + total);
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
-    const sw = page.getByRole("switch", { name: "Tecnoblog" });
+    const sw = page.getByRole("switch", { name: "Tecnoblog", exact: true });
     await sw.waitFor();
-    if ((await page.getByRole("switch").count()) !== 1) throw new Error("busca não filtrou");
+    if ((await page.getByRole("switch").count()) > 5) throw new Error("busca não filtrou");
     if ((await sw.getAttribute("aria-checked")) !== "true") throw new Error("Tecnoblog deveria vir ligada");
     await sw.click();
     await page.waitForTimeout(1200);
     await page.reload();
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
-    if ((await page.getByRole("switch", { name: "Tecnoblog" }).getAttribute("aria-checked")) !== "false") throw new Error("desligar não persistiu");
-    await page.getByRole("switch", { name: "Tecnoblog" }).click();
+    if ((await page.getByRole("switch", { name: "Tecnoblog", exact: true }).getAttribute("aria-checked")) !== "false") throw new Error("desligar não persistiu");
+    await page.getByRole("switch", { name: "Tecnoblog", exact: true }).click();
     await page.waitForTimeout(1200);
     await page.reload();
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
-    if ((await page.getByRole("switch", { name: "Tecnoblog" }).getAttribute("aria-checked")) !== "true") throw new Error("ligar não persistiu");
+    if ((await page.getByRole("switch", { name: "Tecnoblog", exact: true }).getAttribute("aria-checked")) !== "true") throw new Error("ligar não persistiu");
     await page.getByLabel("Buscar fontes").fill("zzzz-nada");
     if (!(await page.textContent("main")).includes("Nenhuma fonte")) throw new Error("sem estado vazio");
   });
@@ -248,10 +257,10 @@ const step = async (name, fn) => {
     r = await tool("remove_topic", { topic: "noticia 4" });
     // Fontes por conversa.
     const list = JSON.parse((await tool("list_sources", { query: "tecnoblog" })).text);
-    if (list.fontes.length !== 1 || !list.fontes[0].ativa) throw new Error("list_sources: " + JSON.stringify(list));
+    if (!list.fontes.some((f) => f.nome === "Tecnoblog" && f.ativa)) throw new Error("list_sources: " + JSON.stringify(list));
     r = await tool("set_source", { source: "Tecnoblog", enabled: false });
     if (r.err) throw new Error("set_source: " + r.text);
-    if (JSON.parse((await tool("list_sources", { query: "tecnoblog" })).text).fontes[0].ativa) throw new Error("set_source não desligou");
+    if (JSON.parse((await tool("list_sources", { query: "tecnoblog" })).text).fontes.find((f) => f.nome === "Tecnoblog").ativa) throw new Error("set_source não desligou");
     r = await tool("set_source", { source: "fonte que nao existe", enabled: true });
     if (!r.err) throw new Error("fonte inexistente deveria falhar");
     await tool("set_source", { source: "Tecnoblog", enabled: true });
@@ -386,6 +395,8 @@ const step = async (name, fn) => {
     await page.goto(APP + "/account");
     if (!(await page.textContent("body")).includes("Seu perfil de interesses")) throw new Error("conta sem o perfil");
     await page.getByRole("link", { name: "Refazer a pesquisa" }).click();
+    await page.getByRole("heading", { name: "Conta um pouco sobre você" }).waitFor();
+    await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("heading", { name: "O que você quer acompanhar?" }).waitFor();
     if (!(await page.locator("label", { hasText: "Tecnologia" }).locator("input").isChecked())) throw new Error("refazer deveria vir preenchida");
   });

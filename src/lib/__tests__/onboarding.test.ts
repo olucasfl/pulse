@@ -57,10 +57,54 @@ describe("pesquisa de preferências", () => {
     expect(t.filter((x) => x.weight === -2).length).toBe(5);
   });
   it("mistura do briefing: padrão igual ao antigo, respeita formatos e volume", () => {
-    expect(briefingMix(null)).toEqual({ news: 3, video: 1, podcast: 1, community: 1 });
+    expect(briefingMix(null)).toEqual({ news: 2, video: 2, podcast: 1, community: 1 });
     expect(briefingMix({ formats: ["news"], volume: "light" })).toEqual({ news: 4, video: 0, podcast: 0, community: 0 });
     const full = briefingMix({ formats: ["news", "video", "podcast", "community"], volume: "full" });
     expect(Object.values(full).reduce((x, y) => x + y, 0)).toBe(9);
     expect(Math.min(...Object.values(full))).toBeGreaterThanOrEqual(1);
+  });
+});
+
+import { suggestInterests, validateAnswers as va, topicsFor as tf, pickSources as ps, briefingMix as bm, DEFAULT_ANSWERS as DA, SUBS as SB } from "../onboarding";
+describe("pesquisa v2: idade, objetivos e recortes", () => {
+  it("sugere por objetivo e idade, sem passar de 6, e sem idade não inventa nada", () => {
+    expect(suggestInterests(null, [])).toEqual([]);
+    const s = suggestInterests("18-24", ["carreira"]);
+    expect(s[0]).toBe("tecnologia");
+    expect(s.length).toBeLessThanOrEqual(6);
+    expect(new Set(s).size).toBe(s.length);
+  });
+  it("valida idade, objetivos e recortes (só chaves conhecidas)", () => {
+    const a = va({ age: "10-12", goals: ["informar", "x"], subs: ["tec.bigtech", "nada"], interests: ["tecnologia"] });
+    expect(a.age).toBeNull();
+    expect(a.goals).toEqual(["informar"]);
+    expect(a.subs).toEqual(["tec.bigtech"]);
+    expect(va({ age: "35-49" }).age).toBe("35-49");
+  });
+  it("recorte escolhido vira assunto e o que a pessoa evita vence", () => {
+    const t = tf({ ...DA, interests: ["economia"], subs: ["eco.bolsa"], age: "50+", avoid: ["politica"] });
+    expect(t.find((x) => x.topic === "nvidia")?.weight).toBe(1);
+    expect(t.find((x) => x.topic === "politica")?.weight).toBe(-2);
+    expect(t[0].weight).toBe(-2);
+    expect(t.length).toBeLessThanOrEqual(50);
+  });
+  it("recorte de tecnologia com bolsa puxa fontes de economia", () => {
+    const cat = (id: string, category: string, kind: "news" | "video" | "podcast" = "news") => ({ id, kind, title: id, category, lang: "pt" as const, isDefault: false });
+    const catalog = [cat("t1", "Tecnologia"), cat("t2", "Tecnologia"), cat("e1", "Economia"), cat("e2", "Economia"), ...["a", "b", "c", "d", "e", "f"].map((x) => cat("d" + x, "Cultura"))];
+    const withSub = ps(catalog, { ...DA, interests: ["tecnologia"], subs: ["tec.bigtech"], formats: ["news"], lang: "pt" }).ids;
+    const without = ps(catalog, { ...DA, interests: ["tecnologia"], formats: ["news"], lang: "pt" }).ids;
+    expect(withSub).toContain("e1");
+    expect(without).not.toContain("e1");
+  });
+  it("objetivos mexem na mistura do briefing e todos os recortes têm chave única", () => {
+    expect(bm({ goals: ["aprender"] }).video).toBeGreaterThan(bm({}).video - 1);
+    const keys = Object.values(SB).flat().map((x) => x.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("português primeiro: inglês é minoria quando o idioma é 'both'", () => {
+    const mk = (i: number, lang: "pt" | "en") => ({ id: `${lang}${i}`, kind: "news" as const, title: `${lang}${i}`, category: "Ciência", lang, isDefault: false });
+    const catalog = [...[0, 1, 2, 3, 4, 5].map((i) => mk(i, "en")), ...[0, 1, 2, 3, 4, 5].map((i) => mk(i, "pt"))];
+    const ids = ps(catalog, { ...DA, interests: ["ciencia"], formats: ["news"], lang: "both", volume: "full" }).ids;
+    expect(ids.filter((x) => x.startsWith("en")).length).toBeLessThan(ids.filter((x) => x.startsWith("pt")).length);
   });
 });

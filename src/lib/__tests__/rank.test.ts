@@ -49,3 +49,23 @@ describe("pickBriefing", () => {
     expect(pickBriefing([c("n1", "s", 1)])).toHaveLength(1);
   });
 });
+
+import { storyCoverage, rank as rankAll } from "../rank";
+describe("relevância das notícias", () => {
+  const base = { kind: "news" as const, publishedAt: new Date().toISOString() };
+  it("história coberta por várias fontes sobe; opinião e shorts descem", () => {
+    const items = [
+      { ...base, id: "a", sourceId: "s1", title: "Nvidia sobe na bolsa após resultado recorde com chips de IA" },
+      { ...base, id: "b", sourceId: "s2", title: "Ação da Nvidia dispara na bolsa depois de resultado recorde em chips de IA" },
+      { ...base, id: "c", sourceId: "s3", title: "Opinião - o que penso sobre um assunto qualquer da semana" },
+      { ...base, id: "d", sourceId: "s4", title: "Cachorro aprende a surfar em praia da Austrália", publishedAt: base.publishedAt },
+    ];
+    const cov = storyCoverage(items);
+    expect(cov.get("a")).toBe(2);
+    expect(cov.get("d")).toBe(1);
+    const ctx = { now: new Date(), states: new Map(), sourceAffinity: new Map(), daySeed: "x", coverage: cov };
+    const order = rankAll(items, ctx).map((i) => i.id);
+    expect(order.indexOf("a")).toBeLessThan(order.indexOf("c"));
+    expect(order.indexOf("a")).toBeLessThan(order.indexOf("d"));
+  });
+});

@@ -53,14 +53,18 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       )}
       {hero && <Billboard item={hero} greeting={hello.replace(/\.$/, "")} count={briefing.length} />}
       {restBriefing.length > 0 && (
-        <RowSection title="Seu briefing de hoje" sub="O que mais combina com você agora, em ordem.">
-          {restBriefing.map((i, n) => (
-            <div key={i.id} className="flex items-end gap-2">
-              <span aria-hidden className="num -mr-3 select-none">{n + 2}</span>
-              <ItemCard item={i} className={W} />
-            </div>
-          ))}
-        </RowSection>
+        <section className="mt-14 md:mt-20" aria-labelledby="briefing-t">
+          <h2 id="briefing-t" className="text-2xl font-bold tracking-tight md:text-4xl">Seu briefing de hoje</h2>
+          <p className="mt-1 text-mu">O que mais combina com você agora, em ordem.</p>
+          <ol className="mt-6 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {restBriefing.map((i, n) => (
+              <li key={i.id} className="min-w-0">
+                <span aria-hidden className="mb-2 block font-mono text-xs font-semibold tracking-widest text-mu">{String(n + 2).padStart(2, "0")}</span>
+                <ItemCard item={i} />
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
       {resume.length > 0 && (
         <RowSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">

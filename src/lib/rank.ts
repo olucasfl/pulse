@@ -8,6 +8,8 @@ export interface Candidate {
   publishedAt: string;
   /** Título, resumo e fonte juntos: é onde os assuntos do usuário são procurados. */
   text?: string;
+  /** Só o título: serve para achar a mesma história em várias fontes. */
+  title?: string;
 }
 
 export interface ItemState {
@@ -25,6 +27,8 @@ export interface RankContext {
   daySeed: string;
   /** Assuntos que o usuário pediu para ver mais ou menos. */
   topics?: Topic[];
+  /** Fontes diferentes que cobrem a mesma história (só notícias): quanto mais gente cobre, mais importante. */
+  coverage?: Map<string, number>;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -48,13 +52,44 @@ export function affinityFromStates(
   return out;
 }
 
+const STOP = new Set("para como mais sobre apos pelo pela pelos pelas entre contra desde sendo foram sera seus suas esse essa esta este isso aqui onde quando quem qual quais ainda tambem depois antes ate com sem por que uma uns umas dos das nos nas the and for with from that this have has are was will after over into about".split(" "));
+const tokens = (t: string) =>
+  new Set(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w.length > 3 && !STOP.has(w)));
+
+/** Para cada notícia, em quantas fontes diferentes a mesma história aparece (título parecido). */
+export function storyCoverage(items: { id: string; sourceId: string; kind: ItemKind; title?: string }[]): Map<string, number> {
+  const news = items.filter((i) => i.kind === "news" && i.title).map((i) => ({ i, t: tokens(i.title!) }));
+  const out = new Map<string, number>();
+  for (const a of news) {
+    const sources = new Set<string>([a.i.sourceId]);
+    for (const b of news) {
+      if (a === b || sources.has(b.i.sourceId)) continue;
+      let shared = 0;
+      for (const w of a.t) if (b.t.has(w)) shared++;
+      if (shared >= 3 && shared / Math.min(a.t.size, b.t.size) >= 0.5) sources.add(b.i.sourceId);
+    }
+    out.set(a.i.id, sources.size);
+  }
+  return out;
+}
+
+/** Sinais de que o item é secundário: opinião, vídeo curto, coluna. */
+function lowSignal(c: Candidate): number {
+  const t = c.title ?? "";
+  let p = 0;
+  if (/^(opini[aã]o|coluna|artigo|editorial)\b/i.test(t)) p += 0.35;
+  if (c.kind === "video" && /#shorts?\b/i.test(t)) p += 0.6;
+  return p;
+}
+
 export function score(c: Candidate, ctx: RankContext): number {
   const ageH = Math.max(0, (ctx.now.getTime() - new Date(c.publishedAt).getTime()) / 3_600_000);
   const recency = Math.exp(-ageH / 36);
   const affinity = clamp(ctx.sourceAffinity.get(c.sourceId) ?? 0, -3, 3) / 3;
   const explore = seeded(c.id + ctx.daySeed) * 0.25; // descoberta: empurra itens fora do padrão
   const s = ctx.states.get(c.id);
-  let v = recency + 0.45 * affinity + explore + (c.text ? topicEffect(c.text, ctx.topics ?? []).delta : 0);
+  const covered = clamp(((ctx.coverage?.get(c.id) ?? 1) - 1) * 0.3, 0, 0.9); // 2 fontes +0.3, 4 ou mais +0.9
+  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? []).delta : 0);
   if (s) {
     if (s.progressPct >= 100) v -= 0.7; // já concluído
     else if (s.progressPct > 0) v += 0.2; // em andamento: não é "ignorado"

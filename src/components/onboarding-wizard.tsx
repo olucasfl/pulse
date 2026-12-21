@@ -4,7 +4,7 @@ import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { finishOnboarding, skipOnboarding } from "@/lib/onboarding-actions";
-import { AVOID, FORMATS, HOBBIES, INTERESTS, LANGS, VOLUMES, type Answers, type Lang, type Volume } from "@/lib/onboarding";
+import { AGE_BANDS, AVOID, FORMATS, GOALS, HOBBIES, INTERESTS, LANGS, SUBS, VOLUMES, suggestInterests, type AgeBand, type Answers, type Goal, type Lang, type Volume } from "@/lib/onboarding";
 import type { ItemKind } from "@/lib/ingest/types";
 
 const CHIP =
@@ -12,8 +12,8 @@ const CHIP =
 const CARD =
   "flex cursor-pointer flex-col gap-1 rounded-xl border border-ln bg-sf p-4 has-[:checked]:border-tx has-[:checked]:bg-sf2 has-[:checked]:ring-1 has-[:checked]:ring-tx has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ac";
 
-type Step = "intro" | "interests" | "hobbies" | "formats" | "lang" | "volume" | "avoid" | "review";
-const STEPS: Step[] = ["intro", "interests", "hobbies", "formats", "lang", "volume", "avoid", "review"];
+type Step = "intro" | "about" | "interests" | "details" | "hobbies" | "formats" | "lang" | "volume" | "avoid" | "review";
+const ALL_STEPS: Step[] = ["intro", "about", "interests", "details", "hobbies", "formats", "lang", "volume", "avoid", "review"];
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -49,6 +49,9 @@ const labels = (opts: { key: string; label: string }[], keys: string[]) => keys.
 export function OnboardingWizard({ name, initial, redo }: { name: string | null; initial: Answers; redo: boolean }) {
   const [step, setStep] = useState(redo ? 1 : 0);
   const [a, setA] = useState<Answers>(initial);
+  const [suggested, setSuggested] = useState(false);
+  // O passo dos recortes só existe se algum assunto escolhido tem recortes.
+  const STEPS = ALL_STEPS.filter((x) => x !== "details" || a.interests.some((k) => (SUBS[k] ?? []).length > 0));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -61,13 +64,22 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
     heading.current?.focus();
   }, [step]);
 
+  const next = () => {
+    if (cur === "about" && a.interests.length === 0) {
+      const sug = suggestInterests(a.age, a.goals);
+      if (sug.length) { set("interests", sug); setSuggested(true); }
+    }
+    setStep(step + 1);
+  };
   const canNext = cur === "interests" ? a.interests.length > 0 : cur === "formats" ? a.formats.length > 0 : true;
   const total = STEPS.length - 1; // sem contar a abertura
   const build = () => { setError(null); start(async () => { const r = await finishOnboarding(a); if (r?.error) setError(r.error); }); };
   const skip = () => { setError(null); start(async () => { const r = await skipOnboarding(); if (r?.error) setError(r.error); }); };
 
   const title: Record<Exclude<Step, "intro">, [string, string]> = {
-    interests: ["O que você quer acompanhar?", "Escolha quantos quiser. Cada assunto liga fontes dessa área."],
+    about: ["Conta um pouco sobre você", "Opcional. Serve só para sugerir assuntos no próximo passo, e você pode mudar tudo. A idade fica guardada como faixa, nunca como data."],
+    details: ["O que importa dentro de cada assunto?", "Aqui é o filtro de verdade: o que você marcar sobe no seu feed. O resto fica mais para baixo, sem sumir."],
+    interests: ["O que você quer acompanhar?", suggested ? "Já deixei marcado o que costuma agradar a quem tem a sua idade e os seus objetivos. É só uma sugestão: desmarque o que não combina." : "Escolha quantos quiser. Cada assunto liga fontes dessa área."],
     hobbies: ["Quais são os seus hobbies?", "Opcional. Ajuda a trazer assuntos que você gosta, mesmo fora das áreas acima."],
     formats: ["Em que formato você prefere?", "Escolha pelo menos um. O briefing do dia respeita isso."],
     lang: ["Em que idioma?", "Isso decide quais fontes entram."],
@@ -100,7 +112,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
         {cur === "intro" ? (
           <section className="grid gap-4">
             <h1 ref={heading} tabIndex={-1} className="text-4xl font-bold leading-tight outline-none sm:text-5xl">{name ? `Oi, ${name}.` : "Oi."} Vamos montar o seu Pulse.</h1>
-            <p className="text-lg text-mu">São umas seis perguntas rápidas, em cerca de um minuto. Com as respostas, o Pulse escolhe as fontes certas para você e já busca as primeiras notícias, vídeos e podcasts, para você não abrir o app vazio.</p>
+            <p className="text-lg text-mu">São umas oito perguntas rápidas, em cerca de um minuto e meio. Com as respostas, o Pulse escolhe as fontes certas para você e já busca as primeiras notícias, vídeos e podcasts, para você não abrir o app vazio.</p>
             <p className="text-sm text-mu">Nada fica preso: depois você ajusta tudo em Fontes e em Conta.</p>
           </section>
         ) : (
@@ -109,6 +121,47 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
               <h1 id="pergunta" ref={heading} tabIndex={-1} className="text-3xl font-bold leading-tight outline-none sm:text-4xl">{title[cur][0]}</h1>
               <p className="mt-2 text-mu">{title[cur][1]}</p>
             </div>
+            {cur === "about" && (
+              <div className="grid gap-6">
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1 font-semibold">Sua faixa de idade</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {AGE_BANDS.map((b) => (
+                      <label key={b.key} className={CHIP}>
+                        <input type="radio" name="age" value={b.key} checked={a.age === b.key} onChange={() => set("age", b.key as AgeBand)} className="sr-only" />
+                        {b.label}
+                      </label>
+                    ))}
+                    <label className={CHIP}>
+                      <input type="radio" name="age" value="" checked={a.age === null} onChange={() => set("age", null)} className="sr-only" />
+                      Prefiro não dizer
+                    </label>
+                  </div>
+                </fieldset>
+                <fieldset className="grid gap-2">
+                  <legend className="mb-1 font-semibold">O que você quer do Pulse? <span className="font-normal text-mu">(escolha quantos quiser)</span></legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {GOALS.map((g) => (
+                      <label key={g.key} className={CARD}>
+                        <input type="checkbox" name="goals" value={g.key} checked={a.goals.includes(g.key)} onChange={() => set("goals", toggle(a.goals, g.key) as Goal[])} className="sr-only" />
+                        <span className="font-semibold">{g.label}</span>
+                        <span className="text-sm text-mu">{g.hint}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            )}
+            {cur === "details" && (
+              <div className="grid gap-6">
+                {INTERESTS.filter((i) => a.interests.includes(i.key) && (SUBS[i.key] ?? []).length > 0).map((i) => (
+                  <fieldset key={i.key} className="grid gap-2">
+                    <legend className="mb-1 font-semibold">{i.label}</legend>
+                    <Checks name={`subs-${i.key}`} options={SUBS[i.key]} value={a.subs} onChange={(v) => set("subs", [...a.subs.filter((x) => !SUBS[i.key].some((y) => y.key === x)), ...v.filter((x) => SUBS[i.key].some((y) => y.key === x))])} />
+                  </fieldset>
+                ))}
+              </div>
+            )}
             {cur === "interests" && <Checks name="interests" options={INTERESTS} value={a.interests} onChange={(v) => set("interests", v)} />}
             {cur === "hobbies" && <Checks name="hobbies" options={HOBBIES} value={a.hobbies} onChange={(v) => set("hobbies", v)} />}
             {cur === "formats" && (
@@ -128,7 +181,9 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
             {cur === "review" && (
               <dl className="grid gap-3 rounded-xl border border-ln bg-sf p-4 text-sm">
                 {[
+                  ["Sobre você", [a.age ? `${labels(AGE_BANDS, [a.age])} anos` : "", a.goals.length ? labels(GOALS, a.goals) : ""].filter(Boolean).join(" · ") || "não informado"],
                   ["Acompanhar", labels(INTERESTS, a.interests)],
+                  ["Recortes", labels(Object.values(SUBS).flat(), a.subs)],
                   ["Hobbies", labels(HOBBIES, a.hobbies)],
                   ["Formatos", labels(FORMATS, a.formats)],
                   ["Idioma", labels(LANGS, [a.lang])],
@@ -153,7 +208,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
           {cur === "review" ? (
             <button type="button" onClick={build} disabled={pending} className="btn-primary">{pending ? "Montando…" : "Montar meu Pulse"}</button>
           ) : (
-            <button type="button" onClick={() => setStep(step + 1)} disabled={!canNext} className="btn-primary">{cur === "intro" ? "Começar" : "Continuar"}</button>
+            <button type="button" onClick={next} disabled={!canNext} className="btn-primary">{cur === "intro" ? "Começar" : "Continuar"}</button>
           )}
           {!canNext && <span className="text-sm text-mu">Escolha pelo menos uma opção.</span>}
         </div>
