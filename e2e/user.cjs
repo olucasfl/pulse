@@ -299,6 +299,18 @@ const step = async (name, fn) => {
     const names = tools.result.tools.map((x) => x.name);
     if (names.includes("rate_item")) throw new Error("token de leitura enxerga rate_item");
     const feed = await call("tools/call", { name: "get_feed", arguments: { limit: 3 } });
+    // read_article: por id de um item do Pulse e por url (fixture local); é ferramenta de leitura, então o token de leitura enxerga.
+    if (!names.includes("read_article")) throw new Error("token de leitura não enxerga read_article");
+    const items = JSON.parse((await call("tools/call", { name: "get_feed", arguments: { type: "news", limit: 10 } })).result.content[0].text);
+    const lerTexto = async (args) => { const r = await call("tools/call", { name: "read_article", arguments: args }); return { err: r.result?.isError, text: r.result?.content?.[0]?.text ?? JSON.stringify(r) }; };
+    const porId = await lerTexto({ id: items[0].id });
+    if (porId.err || !/Parágrafo 3 da matéria/.test(porId.text)) throw new Error("read_article por id não trouxe o texto da página: " + porId.text.slice(0, 300));
+    if (!/aviso_seguranca/.test(porId.text) || /Todos os direitos reservados/.test(porId.text)) throw new Error("read_article: falta o aviso de segurança ou o rodapé não foi removido");
+    const porUrl = await lerTexto({ url: `${FX}/materia/3`, max_chars: 1000 });
+    if (porUrl.err || !/Parágrafo 1 da matéria 3/.test(porUrl.text)) throw new Error("read_article por url: " + porUrl.text.slice(0, 300));
+    const pay = JSON.parse((await lerTexto({ url: `${FX}/paywall` })).text);
+    if (!/paywall/i.test(pay.aviso ?? "") || !/Início aberto/.test(pay.texto)) throw new Error("read_article paywall: " + JSON.stringify(pay).slice(0, 300));
+    if (!(await lerTexto({})).err) throw new Error("read_article sem id nem url deveria falhar");
     if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
   });
   await step("MCP: preferências de assunto e fontes por conversa", async () => {

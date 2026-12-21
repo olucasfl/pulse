@@ -44,7 +44,8 @@ ${[1, 2, 3].map((i) => `<entry><id>t3_c${i}</id><title>Discussão ${i}: o que vo
     if (u.pathname === "/feeds/comm.xml") return send("application/atom+xml", comm);
     if (u.pathname === "/feeds/trends.xml") return send("application/rss+xml", trends);
     if (u.pathname === "/site") return send("text/html", html);
-    { const m = /^\/materia\/(\d+)$/.exec(u.pathname); if (m) return send("text/html", `<html><head><meta property="og:image" content="/img/og${m[1]}.svg"><title>Matéria ${m[1]}</title></head><body>texto</body></html>`); }
+    { const m = /^\/materia\/(\d+)$/.exec(u.pathname); if (m) return send("text/html", `<html><head><meta property="og:image" content="/img/og${m[1]}.svg"><title>Matéria ${m[1]}</title></head><body><nav><a href="/">Início</a></nav><article><h1>Matéria ${m[1]}</h1>${[1, 2, 3, 4].map((k) => `<p>Parágrafo ${k} da matéria ${m[1]}: texto completo que só existe na página, não no resumo do feed, com bastante conteúdo para a leitura.</p>`).join("")}</article><footer>Todos os direitos reservados</footer></body></html>`); }
+    if (u.pathname === "/paywall") return send("text/html", `<html><head><title>Exclusivo</title></head><body><article><p>Início aberto da reportagem exclusiva.</p><p>Assine para continuar lendo este conteúdo exclusivo para assinantes.</p></article></body></html>`);
     if (u.pathname === "/feeds/broken.xml") return send("text/html", "<html>não é feed</html>");
     if (u.pathname.startsWith("/img/")) return send("image/svg+xml", svg("#" + ((u.pathname.length * 99991) % 0xffffff).toString(16).padStart(6, "0")));
     if (u.pathname.startsWith("/audio/")) {
