@@ -116,6 +116,15 @@ export async function setSubscribed(sourceId: string, on: boolean) {
   revalidatePath("/", "layout");
 }
 
+/** "Não quero essa": a fonte não volta a ser sugerida. Não desliga nem apaga nada. Devolve false se a migração 0012 não rodou (a sugestão só some até recarregar). */
+export async function dismissSource(sourceId: string): Promise<boolean> {
+  const { db, user } = await requireUser();
+  const { error } = await db.from("dismissed_sources").upsert({ user_id: user.id, source_id: sourceId }, { onConflict: "user_id,source_id" });
+  if (error) return false;
+  revalidatePath("/", "layout");
+  return true;
+}
+
 /** Liga ou desliga várias fontes de uma vez (ex.: tudo o que o filtro atual mostra). */
 export async function setManySubscribed(sourceIds: string[], on: boolean) {
   const { db, user } = await requireUser();

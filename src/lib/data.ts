@@ -182,9 +182,16 @@ export async function loadLearning(db: SupabaseClient, userId: string, now = new
 
 /** Fontes do catálogo, ainda não ligadas, que combinam com o que a pessoa assiste. */
 export async function getSuggestions(db: SupabaseClient, userId: string, limit = 6): Promise<Suggestion[]> {
-  const [profile, sources] = await Promise.all([loadProfile(db, userId), getSources(db, userId)]);
-  // Fontes que outras pessoas adicionaram à mão não são sugeridas.
-  return suggestSources(profile, sources.filter((s) => !s.custom), { limit });
+  const [profile, sources, dismissed] = await Promise.all([loadProfile(db, userId), getSources(db, userId), loadDismissed(db, userId)]);
+  // Fontes que outras pessoas adicionaram à mão não são sugeridas, nem as que a pessoa dispensou.
+  return suggestSources(profile, sources.filter((s) => !s.custom), { limit, dismissed });
+}
+
+/** Fontes que a pessoa marcou como "Não quero essa". Sem a migração 0012 (tabela ausente), nenhuma. */
+export async function loadDismissed(db: SupabaseClient, userId: string): Promise<Set<string>> {
+  const { data, error } = await db.from("dismissed_sources").select("source_id").eq("user_id", userId).overrideTypes<{ source_id: string }[], { merge: false }>();
+  if (error) return new Set();
+  return new Set((data ?? []).map((r) => r.source_id));
 }
 
 /** Respostas da pesquisa de preferências (null se a pessoa ainda não fez). */

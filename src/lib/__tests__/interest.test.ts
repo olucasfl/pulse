@@ -119,6 +119,21 @@ describe("suggestSources", () => {
     expect(out.find((s) => s.source.id === "1")!.reason).toBe("Porque você assiste Ariel Lazari");
     expect(ids.indexOf("1")).toBeLessThan(ids.indexOf("3") === -1 ? 99 : ids.indexOf("3"));
   });
+  it("fonte dispensada (\"Não quero essa\") nunca volta, e as outras seguem sendo sugeridas", () => {
+    const base = suggestSources(p, catalog).map((s) => s.source.id);
+    expect(base).toContain("1");
+    const out = suggestSources(p, catalog, { dismissed: new Set(["1"]) }).map((s) => s.source.id);
+    expect(out).not.toContain("1");
+    expect(out).toContain("2");
+    // Sem nada dispensado (ou sem a tabela), nada muda.
+    expect(suggestSources(p, catalog, { dismissed: new Set() }).map((s) => s.source.id)).toEqual(base);
+  });
+  it("dispensar libera a vaga para a próxima sugestão", () => {
+    const one = suggestSources(p, catalog, { limit: 1 })[0].source.id;
+    const next = suggestSources(p, catalog, { limit: 1, dismissed: new Set([one]) })[0]?.source.id;
+    expect(next).toBeDefined();
+    expect(next).not.toBe(one);
+  });
   it("sem histórico não sugere nada; fonte rejeitada não volta", () => {
     expect(suggestSources(buildProfile([], NOW), catalog)).toEqual([]);
     const rej = buildProfile([sig({ title: "Católicos", sourceId: "1", sourceTitle: "Padre Paulo Ricardo", liked: -1, opened: false, progressPct: 0 })], NOW);

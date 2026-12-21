@@ -197,13 +197,14 @@ export interface Suggestion {
 }
 
 /** Fontes do catálogo, ainda não ligadas, que combinam com o que a pessoa assiste. Intercala os tipos para variar. */
-export function suggestSources(p: Profile, catalog: CatalogSource[], opts: { limit?: number; minScore?: number } = {}): Suggestion[] {
-  const { limit = 6, minScore = 0.3 } = opts;
+export function suggestSources(p: Profile, catalog: CatalogSource[], opts: { limit?: number; minScore?: number; dismissed?: ReadonlySet<string> } = {}): Suggestion[] {
+  const { limit = 6, minScore = 0.3, dismissed } = opts;
   if (p.signals === 0) return [];
   const maxCat = Math.max(0.0001, ...[...p.categories.values()].map(Math.abs));
   const scored: Suggestion[] = [];
   for (const s of catalog) {
     if (s.subscribed) continue;
+    if (dismissed?.has(s.id)) continue; // "Não quero essa": nunca mais sugerida
     if (s.category === "Em alta") continue; // já aparece no bloco da Comunidade para todos
     const rejected = (p.sources.get(s.id)?.weight ?? 0) < 0;
     if (rejected) continue;

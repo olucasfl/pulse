@@ -1,7 +1,7 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
-import { setSubscribed } from "@/lib/actions";
+import { useState, useTransition } from "react";
+import { dismissSource, setSubscribed } from "@/lib/actions";
 
 export interface SuggestionView {
   id: string;
@@ -16,7 +16,10 @@ const KIND = { news: "Notícias", video: "Vídeos", podcast: "Podcast", communit
 
 /** Fontes sugeridas a partir do que a pessoa assiste, com "Ligar" de um clique. `compact` é a faixa curta do Início. */
 export function Suggestions({ items, compact = false }: { items: SuggestionView[]; compact?: boolean }) {
-  const [list, hide] = useOptimistic(items, (cur, id: string) => cur.filter((s) => s.id !== id));
+  // Some na hora e continua escondida até recarregar, mesmo se o servidor não guardar (migração 0012 ausente).
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const hide = (id: string) => setGone((g) => new Set(g).add(id));
+  const list = items.filter((s) => !gone.has(s.id));
   const [, start] = useTransition();
   if (list.length === 0) return null;
   return (
@@ -31,6 +34,15 @@ export function Suggestions({ items, compact = false }: { items: SuggestionView[
               <p className="mt-0.5 truncate text-xs text-mu">{KIND[s.kind]}{s.category ? ` · ${s.category}` : ""}{s.lang ? ` · ${s.lang === "pt" ? "Português" : "Inglês"}` : ""}</p>
               <p className="mt-1 truncate text-sm text-mu">{s.reason}</p>
             </div>
+            <div className="flex flex-none flex-col items-stretch gap-1.5 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              className="min-h-11 rounded-full px-3 text-sm text-mu hover:bg-sf2 hover:text-tx"
+              aria-label={`Não quero a sugestão ${s.title}`}
+              onClick={() => start(async () => { hide(s.id); await dismissSource(s.id); })}
+            >
+              Não quero essa
+            </button>
             <button
               type="button"
               className="btn-ghost min-h-11 flex-none"
@@ -39,6 +51,7 @@ export function Suggestions({ items, compact = false }: { items: SuggestionView[
             >
               Ligar
             </button>
+            </div>
           </li>
         ))}
       </ul>
