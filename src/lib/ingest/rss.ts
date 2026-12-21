@@ -153,7 +153,15 @@ export function parseFeed(xml: string): ParsedFeed {
   if (atom) {
     const entries = asArray(atom.entry as Node | Node[]);
     const isYoutube = entries.some((e) => e["yt:videoId"] !== undefined);
-    const items: FeedItem[] = entries
+    // Shorts vêm no feed com link /shorts/: não são o que o Pulse quer mostrar, então ficam de fora.
+    const shorts: string[] = [];
+    const longEntries = entries.filter((e) => {
+      if (!/\/shorts\//.test(atomLink(e.link))) return true;
+      const id = text(e["yt:videoId"]);
+      if (id) shorts.push(id);
+      return false;
+    });
+    const items: FeedItem[] = longEntries
       .map((e) => {
         const videoId = text(e["yt:videoId"]) || null;
         const group = e["media:group"] as Node | undefined;
@@ -176,6 +184,7 @@ export function parseFeed(xml: string): ParsedFeed {
       siteUrl: atomLink(atom.link) || null,
       kind: isYoutube ? "video" : "news",
       items,
+      shorts: shorts.length ? shorts : undefined,
     };
   }
 

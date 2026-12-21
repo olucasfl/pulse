@@ -199,6 +199,14 @@ S = [
 
  # ---- Vídeos e podcasts em português (canais conferidos pelo título do feed em dez/2026)
  (V,"Flow Podcast",YT+"UC4ncvgh5hFr5O83MH7-jRJg","Cultura","pt",1),
+ (V,"Ariel Lazari",YT+"UC9rAaPuFiEvFNEf3hcdG-kQ","Fé","pt",0),
+ (V,"Guilherme Freire",YT+"UC6KlBoZBta-zkDB2L_nAtqQ","Cultura","pt",0),
+ (V,"Décimo 14 (Corinthians)",YT+"UCjo2-Pj7utTeE_IFrRqtXgQ","Esportes","pt",0),
+ (V,"Inteligência Ltda. (vídeo)",YT+"UCWZoPPW7u2I4gZfhJBZ6NqQ","Cultura","pt",0),
+ (V,"G4 Podcasts",YT+"UCSjnBSU0AaeTwxyeeEjwwng","Economia","pt",0),
+ (V,"Os Sócios Podcast (vídeo)",YT+"UCzJPdSTGj7KPZLjaOatWS4A","Economia","pt",0),
+ (V,"Mano a Mano (vídeo)",YT+"UChZNExg4NOPbz6scTcXH_wg","Cultura","pt",0),
+ (V,"Jay Shetty Podcast",YT+"UCbV60AGIHKz2xIGvbk0LLvg","Cultura","en",0),
  (V,"Podpah TV",YT+"UCj9R9rOhl81fhnKxBpwJ-yw","Cultura","pt",0),
  (V,"Atila Iamarino",YT+"UCSTlOTcyUmzvhQi6F8lFi5w","Ciência","pt",1),
  (V,"Ciência Todo Dia",YT+"UCn9Erjy00mpnWeLnRqhsA1g","Ciência","pt",1),

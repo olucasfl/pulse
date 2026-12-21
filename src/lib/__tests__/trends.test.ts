@@ -54,3 +54,15 @@ describe("interleave", () => {
     expect(interleave([], 5)).toEqual([]);
   });
 });
+
+import { parseFeed } from "../ingest/rss";
+describe("YouTube: Shorts ficam de fora", () => {
+  const entry = (id: string, kind: "watch" | "shorts") =>
+    `<entry><id>yt:video:${id}</id><yt:videoId>${id}</yt:videoId><title>Vídeo ${id}</title><link rel="alternate" href="https://www.youtube.com/${kind === "shorts" ? "shorts/" + id : "watch?v=" + id}"/><published>2026-12-20T10:00:00+00:00</published><media:group><media:description>d</media:description></media:group></entry>`;
+  const xml = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/"><title>Canal</title><link rel="alternate" href="https://www.youtube.com/channel/UCx"/>${entry("aaa", "watch")}${entry("bbb", "shorts")}${entry("ccc", "watch")}</feed>`;
+  it("remove o que tem link /shorts/ e lembra os ids", () => {
+    const f = parseFeed(xml);
+    expect(f.items.map((i) => i.embedId)).toEqual(["aaa", "ccc"]);
+    expect(f.shorts).toEqual(["bbb"]);
+  });
+});

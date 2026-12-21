@@ -73,6 +73,8 @@ export async function ingestSource(db: SupabaseClient, source: SourceRow, timeou
   try {
     const feed = isTrendUrl(source.feed_url) ? await fetchTrendFeed(source.feed_url, timeoutMs) : parseFeed(await fetchText(source.feed_url, timeoutMs));
     const rows = toRows(source, feed);
+    // Shorts que já tinham sido salvos antes desta regra: saem.
+    if (feed.shorts?.length) await db.from("items").delete().eq("source_id", source.id).in("embed_id", feed.shorts);
     if (source.kind === "news" && rows.length) await addCovers(db, source, rows);
     if (rows.length) await saveRows(db, rows);
     await db.from("sources").update({ last_fetched_at: new Date().toISOString(), last_error: null }).eq("id", source.id);

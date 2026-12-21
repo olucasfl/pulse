@@ -19,4 +19,6 @@ export interface ParsedFeed {
   siteUrl: string | null;
   kind: ItemKind;
   items: FeedItem[];
+  /** Ids de vídeos do YouTube que eram Shorts e foram deixados de fora. */
+  shorts?: string[];
 }
