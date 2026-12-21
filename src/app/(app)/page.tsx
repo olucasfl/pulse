@@ -59,7 +59,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         {restBriefing.length > 0 && (
           <aside aria-labelledby="briefing-t" className="surface flex flex-col p-5">
             <h2 id="briefing-t" className="sect-title !text-xl">Mais para você hoje</h2>
-            <p className="sect-sub">Além dos destaques ao lado.</p>
+            <p className="sect-sub">Mais do que combina com você agora.</p>
             <ol className="mt-4 grid gap-1 divide-y divide-ln">
               {restBriefing.map((i) => (
                 <li key={i.id} className="pt-1 first:pt-0"><Compact item={i} /></li>

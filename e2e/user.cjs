@@ -241,6 +241,43 @@ const step = async (name, fn) => {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/04-inicio.png`, fullPage: true });
   });
+  await step("início: herói gira, tem botões, pausa e respeita teclado", async () => {
+    await page.goto(APP + "/");
+    const hero = page.getByRole("region", { name: "Destaque do dia" });
+    await hero.waitFor();
+    const n = await hero.getByRole("group", { name: "Escolher destaque" }).getByRole("button").count();
+    if (n < 2) throw new Error("o herói deveria ter ao menos 2 destaques, tem " + n);
+    const active = () => hero.locator('.hero-slide[data-active="true"]').getAttribute("aria-label");
+    if ((await active()) !== `1 de ${n}`) throw new Error("começa no primeiro destaque");
+    // só o destaque ativo aparece para leitor de tela e teclado
+    if ((await hero.locator(".hero-slide[inert]").count()) !== n - 1) throw new Error("os outros destaques deveriam estar inertes");
+    await hero.getByRole("button", { name: "Próximo destaque" }).click();
+    await page.waitForTimeout(1100);
+    if ((await active()) !== `2 de ${n}`) throw new Error("próximo não trocou: " + (await active()));
+    await page.screenshot({ path: `${OUT}/04b-heroi-2.png` });
+    await hero.getByRole("button", { name: "Destaque anterior" }).click();
+    if ((await active()) !== `1 de ${n}`) throw new Error("anterior não voltou");
+    await hero.getByRole("button", { name: `Destaque 3 de ${n}`, exact: false }).click();
+    if ((await active()) !== `3 de ${n}`) throw new Error("indicador não levou ao 3");
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${OUT}/04c-heroi-3.png` });
+    await hero.getByRole("button", { name: "Próximo destaque" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    if ((await active()) !== `2 de ${n}`) throw new Error("seta esquerda não voltou");
+    // pausa pelo botão: aria-pressed e sem troca automática
+    const pause = hero.getByRole("button", { name: /Pausar a troca automática/ });
+    if (await pause.count()) {
+      await pause.click();
+      if ((await hero.getByRole("button", { name: /Retomar a troca automática/ }).getAttribute("aria-pressed")) !== "true") throw new Error("botão de pausa sem aria-pressed");
+      if ((await hero.locator(".hero-fill").count()) !== 0) throw new Error("pausado não deveria animar");
+      // retomar: o destaque avança sozinho em ~8 s (com o mouse fora do herói)
+      await hero.getByRole("button", { name: /Retomar a troca automática/ }).click();
+      await page.mouse.move(2, 2);
+      const before = await active();
+      await page.waitForTimeout(9200);
+      if ((await active()) === before) throw new Error("não girou sozinho depois de 9 s");
+    }
+  });
   await step("gostei / salvar otimista persiste", async () => {
     await page.goto(APP + "/feed");
     const like = page.getByRole("button", { name: "Gostei" }).first();

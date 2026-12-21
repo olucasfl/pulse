@@ -98,7 +98,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
         )}
       </header>
 
-      <main className="flex flex-1 flex-col justify-center gap-6 py-8">
+      <main className="flex flex-1 flex-col justify-start gap-6 py-8 sm:pt-14">
         {cur !== "intro" && (
           <div>
             <p className="kicker mb-2">Passo <b>{step}</b> de {total}</p>

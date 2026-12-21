@@ -116,7 +116,8 @@ button, a, summary { cursor: pointer; }
   border: 1px solid var(--ln); color: var(--mu); transition: background .2s, color .2s;
 }
 .chip:hover { background: var(--sf2); }
-.chip[aria-current="true"], .chip.on { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
+.chip:has(:checked):hover { background: var(--tx); }
+.chip[aria-current="true"], .chip.on, .chip:has(:checked) { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
 .input {
   min-height: 2.75rem; width: 100%; border-radius: .9rem; border: 1px solid var(--ln); background: var(--sf);
   padding: 0 1rem; color: var(--tx); transition: border-color .2s, box-shadow .2s;
@@ -366,11 +367,12 @@ html { scroll-behavior: smooth; }
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(36rem 28rem at 90% 0%, rgb(255 115 88 / .16), transparent 60%), radial-gradient(30rem 24rem at 0% 100%, rgb(143 176 230 / .10), transparent 60%);
 }
-.auth-preview { position: relative; height: 15.5rem; }
-.auth-card { position: absolute; width: 19rem; padding: 1.1rem 1.2rem; box-shadow: var(--sh2); }
-.auth-card-a { left: 0; top: 0; z-index: 3; animation: auth-float 7s ease-in-out infinite; }
-.auth-card-b { left: 8.5rem; top: 6.2rem; z-index: 2; width: 17rem; animation: auth-float 8s ease-in-out -2s infinite; }
-.auth-card-c { left: 17rem; top: 2.6rem; z-index: 1; width: 16rem; opacity: .8; animation: auth-float 9s ease-in-out -4s infinite; }
+.auth-preview { position: relative; height: 17rem; }
+.auth-card { position: absolute; width: 21rem; max-width: 80%; padding: .9rem 1.1rem; box-shadow: var(--sh2); }
+.auth-card p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.auth-card-a { left: 0; top: 0; z-index: 1; animation: auth-float 7s ease-in-out infinite; }
+.auth-card-b { left: 4rem; top: 5.6rem; z-index: 2; animation: auth-float 8s ease-in-out -2s infinite; }
+.auth-card-c { left: 8rem; top: 11.2rem; z-index: 3; animation: auth-float 9s ease-in-out -4s infinite; }
 @keyframes auth-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.55rem); } }
 .auth-panel { animation: rise .7s var(--e1) both; box-shadow: var(--sh2); }
 @media (max-width: 1023px) { .auth-panel { box-shadow: var(--sh1); } .auth-brand { padding-bottom: 1.5rem; } }

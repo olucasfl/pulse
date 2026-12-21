@@ -44,18 +44,17 @@ export function AuthForm({ mode, action }: Props) {
         <div className="auth-preview relative z-10 hidden lg:block" aria-hidden>
           <div className="auth-card auth-card-a surface">
             <span className="tag k-video">Vídeo</span>
-            <p className="mt-3 text-lg font-bold leading-tight">A entrevista que todo mundo comentou hoje</p>
+            <p className="mt-2 font-bold leading-tight">A entrevista que todo mundo comentou</p>
             <p className="mt-1 text-xs text-mu">Canal que você acompanha · 38 min</p>
-            <span className="mt-4 block h-1 rounded-full bg-ln"><i className="block h-1 w-2/5 rounded-full bg-ac" /></span>
-          </div>
+                      </div>
           <div className="auth-card auth-card-b surface">
             <span className="tag k-podcast">Podcast</span>
-            <p className="mt-3 font-bold leading-tight">Episódio novo, com o seu progresso salvo</p>
+            <p className="mt-2 font-bold leading-tight">Episódio novo, com o seu progresso salvo</p>
             <p className="mt-1 text-xs text-mu">Retoma de onde parou</p>
           </div>
           <div className="auth-card auth-card-c surface">
             <span className="tag k-news">Notícia</span>
-            <p className="mt-3 font-bold leading-tight">O que mudou no assunto que você segue</p>
+            <p className="mt-2 font-bold leading-tight">O que mudou no assunto que você segue</p>
             <p className="mt-1 text-xs text-mu">Há 2 horas</p>
           </div>
         </div>
