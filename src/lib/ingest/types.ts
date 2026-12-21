@@ -1,4 +1,4 @@
-export type ItemKind = "news" | "video" | "podcast";
+export type ItemKind = "news" | "video" | "podcast" | "community";
 
 export interface FeedItem {
   guid: string;

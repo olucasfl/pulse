@@ -68,7 +68,7 @@ export function rank<T extends Candidate>(items: T[], ctx: RankContext): T[] {
 }
 
 /** Monta o briefing: poucos itens, com mistura de tipos. */
-export function pickBriefing<T extends Candidate>(ranked: T[], mix: Record<ItemKind, number> = { news: 3, video: 1, podcast: 1 }): T[] {
+export function pickBriefing<T extends Candidate>(ranked: T[], mix: Record<ItemKind, number> = { news: 3, video: 1, podcast: 1, community: 1 }): T[] {
   const left = { ...mix };
   const out: T[] = [];
   for (const it of ranked) {

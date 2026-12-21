@@ -8,6 +8,7 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 
 - **Conta**: cadastro e login por e-mail e senha, confirmação por e-mail, e **entrar sem conta** (depois dá para criar a conta sem perder nada).
 - **Coleta diária** de fontes por RSS/Atom: notícias, podcasts e canais do YouTube (feed público do canal).
+- **Catálogo de fontes** (Fontes): mais de 180 fontes prontas (notícias do Brasil e do mundo, tecnologia, ciência, esportes, games, fé, canais do YouTube, podcasts e **comunidades**: Reddit, Hacker News, Mastodon, Lemmy, Google em alta). Busca, filtros por tipo, categoria e idioma, ligar/desligar uma a uma ou em massa, e adicionar a sua (inclusive `r/brasil`, `@nome.bsky.social`, `@usuario@instancia`). Conta nova começa com 13 ligadas.
 - **Início** com o briefing do dia (3 notícias, 1 vídeo, 1 podcast), **Feed** com filtro por tipo, **Biblioteca** (continuar, salvos, histórico) e **Fontes** (ligar/desligar e adicionar a sua: canal do YouTube, feed RSS ou site com feed).
 - **Player** de vídeo (embed do YouTube) e podcast, com tela cheia ↔ minimizado e botão "Abrir no YouTube/site" se algo não tocar. O progresso de podcast é salvo.
 - **Ranking próprio** (`src/lib/rank.ts`): recência + afinidade por fonte + variedade diária; item rejeitado some; item pela metade sobe; concluído desce.

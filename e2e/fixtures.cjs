@@ -24,6 +24,9 @@ ${[1, 2, 3].map((i) => `<item><title>Episódio ${i}</title><link>${base}/ep/${i}
   const yt = `<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom"><title>Canal Fixture</title><link rel="alternate" href="https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa"/>
 ${[1, 2, 3].map((i) => `<entry><id>yt:video:vid${i}</id><yt:videoId>vid${i}</yt:videoId><title>Vídeo ${i} do canal</title><link rel="alternate" href="https://www.youtube.com/watch?v=vid${i}"/><published>${iso(i + 2)}</published><media:group><media:thumbnail url="${base}/img/v${i}.svg"/><media:description>Descrição do vídeo ${i}</media:description></media:group></entry>`).join("")}
 </feed>`;
+  const comm = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>r/fixture</title><link rel="alternate" href="${base}/r/fixture"/>
+${[1, 2, 3].map((i) => `<entry><id>t3_c${i}</id><title>Discussão ${i}: o que vocês acham?</title><link href="${base}/r/fixture/comments/c${i}"/><updated>${iso(i)}</updated><author><name>/u/pessoa${i}</name></author><content type="html">&lt;p&gt;submitted by &lt;a href="x"&gt;/u/pessoa${i}&lt;/a&gt; &lt;span&gt;&lt;a href="y"&gt;[link]&lt;/a&gt;&lt;/span&gt; &lt;span&gt;&lt;a href="z"&gt;[comments]&lt;/a&gt;&lt;/span&gt;&lt;/p&gt;</content></entry>`).join("")}
+</feed>`;
   const html = `<html><head><link rel="alternate" type="application/rss+xml" href="${base}/feeds/news.xml"></head><body>site com feed</body></html>`;
 
   const telegram = { messages: [], callbacks: [] };
@@ -33,6 +36,7 @@ ${[1, 2, 3].map((i) => `<entry><id>yt:video:vid${i}</id><yt:videoId>vid${i}</yt:
     if (u.pathname === "/feeds/news.xml") return send("application/rss+xml", news);
     if (u.pathname === "/feeds/pod.xml") return send("application/rss+xml", pod);
     if (u.pathname === "/feeds/yt.xml") return send("application/atom+xml", yt);
+    if (u.pathname === "/feeds/comm.xml") return send("application/atom+xml", comm);
     if (u.pathname === "/site") return send("text/html", html);
     if (u.pathname === "/feeds/broken.xml") return send("text/html", "<html>não é feed</html>");
     if (u.pathname.startsWith("/img/")) return send("image/svg+xml", svg("#" + ((u.pathname.length * 99991) % 0xffffff).toString(16).padStart(6, "0")));

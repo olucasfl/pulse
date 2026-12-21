@@ -88,6 +88,7 @@ button, a, summary { cursor: pointer; }
   min-height: 2.75rem; width: 100%; border-radius: .6rem; border: 1px solid var(--ln); background: var(--sf);
   padding: 0 1rem; color: var(--tx); transition: border-color .2s, box-shadow .2s;
 }
+.input.input-auto { width: auto; }
 .input::placeholder { color: var(--mu); }
 .input:focus { outline: none; border-color: var(--tx); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ac) 30%, transparent); }
 

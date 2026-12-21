@@ -9,7 +9,7 @@ const idProp = { id: { type: "string", description: "ID do item (veja nos result
 
 export const TOOLS: ToolDef[] = [
   { name: "get_briefing", title: "Briefing de hoje", description: "Itens escolhidos para o usuário hoje (notícias, vídeo e podcast).", inputSchema: { type: "object", properties: {} }, annotations: read },
-  { name: "get_feed", title: "Feed", description: "Itens recentes das fontes do usuário, já ordenados pelo gosto dele.", inputSchema: { type: "object", properties: { type: { type: "string", enum: ["news", "video", "podcast"] }, limit: { type: "number" } } }, annotations: read },
+  { name: "get_feed", title: "Feed", description: "Itens recentes das fontes do usuário, já ordenados pelo gosto dele.", inputSchema: { type: "object", properties: { type: { type: "string", enum: ["news", "video", "podcast", "community"] }, limit: { type: "number" } } }, annotations: read },
   { name: "search_library", title: "Buscar na biblioteca", description: "Busca por texto entre itens salvos, histórico e feed recente.", inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] }, annotations: read },
   { name: "get_item", title: "Detalhes de um item", description: "Título, resumo, fonte e links de um item.", inputSchema: { type: "object", properties: idProp, required: ["id"] }, annotations: read },
   { name: "rate_item", title: "Avaliar item", description: "Registra gostei (1), não quero ver (-1) ou remove a avaliação (0). Isso muda o que o feed mostra.", inputSchema: { type: "object", properties: { ...idProp, value: { type: "number", enum: [-1, 0, 1] } }, required: ["id", "value"] }, annotations: write },

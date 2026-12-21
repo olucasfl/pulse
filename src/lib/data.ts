@@ -100,9 +100,37 @@ export async function getLibrary(db: SupabaseClient, userId: string): Promise<{ 
   };
 }
 
-export async function getSources(db: SupabaseClient, userId: string) {
-  const { data: all } = await db.from("sources").select("id, kind, title, feed_url, category, is_default, last_error, last_fetched_at").order("title");
+export interface SourceEntry {
+  id: string;
+  kind: "news" | "video" | "podcast" | "community";
+  title: string;
+  feedUrl: string;
+  category: string | null;
+  lang: "pt" | "en" | null;
+  lastError: string | null;
+  mine: boolean;
+  custom: boolean;
+  subscribed: boolean;
+}
+
+/** Catálogo público + as fontes que a pessoa adicionou, com o estado de cada uma para ela. */
+export async function getSources(db: SupabaseClient, userId: string): Promise<SourceEntry[]> {
+  const { data: all } = await db.from("sources").select("id, kind, title, feed_url, category, lang, last_error, created_by").order("title");
   const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", userId);
   const mine = new Set((subs ?? []).map((s) => s.source_id as string));
-  return (all ?? []).map((s) => ({ ...s, subscribed: mine.has(s.id as string) }));
+  return (all ?? [])
+    // Fontes que outras pessoas adicionaram à mão não entram no catálogo de quem não as assina.
+    .filter((s) => s.created_by == null || s.created_by === userId || mine.has(s.id as string))
+    .map((s) => ({
+      id: s.id as string,
+      kind: s.kind as SourceEntry["kind"],
+      title: s.title as string,
+      feedUrl: s.feed_url as string,
+      category: (s.category as string | null) ?? null,
+      lang: (s.lang as SourceEntry["lang"]) ?? null,
+      lastError: (s.last_error as string | null) ?? null,
+      mine: s.created_by === userId,
+      custom: s.created_by != null,
+      subscribed: mine.has(s.id as string),
+    }));
 }

@@ -3,7 +3,7 @@ import { Cover } from "./cover";
 import { ItemActions } from "./item-actions";
 import { PlayButton } from "./play-button";
 
-const KIND_LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast" } as const;
+const KIND_LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Comunidade" } as const;
 
 export function ago(iso: string): string {
   const h = Math.round((Date.now() - new Date(iso).getTime()) / 3_600_000);
@@ -26,7 +26,7 @@ export function ItemCard({ item, className = "" }: { item: FeedEntry; className?
         <Cover item={item} />
         <span className="absolute left-2 top-2 rounded bg-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-tx">{KIND_LABEL[item.kind]}</span>
         {d && <span className="absolute bottom-2 right-2 rounded bg-bg px-2 py-1 font-mono text-[10px] text-tx">{d}</span>}
-        {item.kind !== "news" && (
+        {(item.kind === "video" || item.kind === "podcast") && (
           <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 scale-90 place-items-center rounded-full bg-white/90 text-black opacity-0 transition-all group-hover:scale-100 group-hover:opacity-100">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
           </span>
