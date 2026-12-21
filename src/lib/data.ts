@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { affinityFromStates, pickBriefing, rank, storyCoverage, type ItemState } from "./rank";
+import { affinityFromStates, pickBriefing, rankWithMeta, storyCoverage, type ItemState } from "./rank";
 import { briefingMix, validateAnswers, type Answers } from "./onboarding";
-import { loadTopics } from "./topics";
-import { buildProfile, EMPTY_PROFILE, interestReason, suggestSources, type Profile, type Signal, type Suggestion } from "./interest";
+import { loadTopics, matchesTopic, normalize, type Topic } from "./topics";
+import { BASE_WEIGHTS, buildProfile, EMPTY_PROFILE, interestReason, learnWeights, parseLearned, suggestSources, weightsForToday, type Profile, type Signal, type Suggestion, type Weights } from "./interest";
 import { fixTrendsUrl, heatMap, metricLabel, topCommented } from "./community-rank";
 import type { FeedEntry } from "./types";
 
@@ -85,10 +85,11 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
   );
   const data = parts.flatMap((p) => p.data ?? []);
 
-  const [states, topics, profile] = await Promise.all([loadStates(db, userId), loadTopics(db, userId), loadProfile(db, userId)]);
+  const [states, topics, learning] = await Promise.all([loadStates(db, userId), loadTopics(db, userId), loadLearning(db, userId)]);
+  const { profile, weights } = learning;
   const rows = data ?? [];
-  const ranked = rank(
-    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, title: r.title, kind: r.kind, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}`, category: r.sources?.category ?? null })),
+  const { items: ranked, explored } = rankWithMeta(
+    rows.map((r) => ({ ...r, id: r.id, sourceId: r.source_id, publishedAt: r.published_at, title: r.title, kind: r.kind, text: `${r.title} ${r.summary ?? ""} ${r.sources?.title ?? ""}`, category: r.sources?.category ?? null, durationSec: r.duration_sec })),
     {
       now: new Date(),
       states,
@@ -96,10 +97,26 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
       daySeed: new Date().toISOString().slice(0, 10),
       topics,
       interest: profile,
+      weights,
+      mix: true,
       coverage: storyCoverage(rows.map((r) => ({ id: r.id, sourceId: r.source_id, kind: r.kind, title: r.title }))),
     },
   );
-  return ranked.map((r) => ({ ...toEntry(r, states.get(r.id)), why: interestReason({ text: r.text, sourceTitle: r.sources?.title }, profile) }));
+  return ranked.map((r) => ({ ...toEntry(r, states.get(r.id)), why: whyLabel({ id: r.id, text: r.text, sourceId: r.source_id, sourceTitle: r.sources?.title, category: r.sources?.category ?? null }, profile, topics, explored) }));
+}
+
+/** De onde veio a recomendação, para mostrar no cartão: parecido, mesmo canal, assunto marcado, mesma área ou exploração. */
+export function whyLabel(c: { id: string; text?: string; sourceId: string; sourceTitle?: string; category: string | null }, profile: Profile, topics: Topic[], explored: Set<string>): string | null {
+  if (explored.has(c.id)) return "Para você descobrir";
+  const similar = interestReason({ text: c.text, sourceTitle: c.sourceTitle }, profile);
+  if (similar) return similar;
+  if ((profile.sources.get(c.sourceId)?.weight ?? 0) >= 1) return "Do canal que você acompanha";
+  const hay = normalize(c.text ?? "");
+  const t = topics.find((x) => x.weight > 0 && matchesTopic(hay, x.topic));
+  if (t) return `Assunto que você marcou: ${t.topic}`;
+  const maxCat = Math.max(0, ...[...profile.categories.values()]);
+  if (c.category && maxCat >= 1 && (profile.categories.get(c.category) ?? 0) >= maxCat * 0.6) return `Da área que você acompanha: ${c.category}`;
+  return null;
 }
 
 const LEARN_DAYS = 60;
@@ -109,18 +126,18 @@ export async function loadSignals(db: SupabaseClient, userId: string, now = new 
   const since = new Date(now.getTime() - LEARN_DAYS * 86_400_000).toISOString();
   const { data, error } = await db
     .from("interactions")
-    .select("liked, saved, progress_pct, opened_at, updated_at, items(id, kind, title, summary, source_id, sources(title, category))")
+    .select("liked, saved, progress_pct, opened_at, updated_at, items(id, kind, title, summary, source_id, published_at, duration_sec, sources(title, category))")
     .eq("user_id", userId)
     .gte("updated_at", since)
     .order("updated_at", { ascending: false })
     .limit(400)
-    .overrideTypes<{ liked: -1 | 0 | 1; saved: boolean; progress_pct: number; opened_at: string | null; updated_at: string; items: { id: string; kind: Signal["kind"]; title: string; summary: string | null; source_id: string; sources: { title: string; category: string | null } | null } | null }[], { merge: false }>();
+    .overrideTypes<{ liked: -1 | 0 | 1; saved: boolean; progress_pct: number; opened_at: string | null; updated_at: string; items: { id: string; kind: Signal["kind"]; title: string; summary: string | null; source_id: string; published_at: string; duration_sec: number | null; sources: { title: string; category: string | null } | null } | null }[], { merge: false }>();
   if (error) return [];
   return (data ?? []).flatMap((r) =>
     r.items
       ? [{
           itemId: r.items.id, sourceId: r.items.source_id, sourceTitle: r.items.sources?.title ?? "", category: r.items.sources?.category ?? null,
-          kind: r.items.kind, title: r.items.title, summary: r.items.summary, at: r.opened_at ?? r.updated_at,
+          kind: r.items.kind, title: r.items.title, summary: r.items.summary, at: r.opened_at ?? r.updated_at, publishedAt: r.items.published_at, durationSec: r.items.duration_sec,
           opened: Boolean(r.opened_at), progressPct: r.progress_pct, liked: r.liked, saved: r.saved,
         }]
       : [],
@@ -132,6 +149,34 @@ export async function loadProfile(db: SupabaseClient, userId: string): Promise<P
     return buildProfile(await loadSignals(db, userId));
   } catch {
     return EMPTY_PROFILE;
+  }
+}
+
+/** Estado salvo dos pesos aprendidos. Sem a migração 0010 (coluna ausente) ou com dado estranho, devolve null e vale o padrão. */
+async function loadLearned(db: SupabaseClient, userId: string) {
+  try {
+    const { data, error } = await db.from("profiles").select("learned").eq("id", userId).maybeSingle();
+    if (error) return null;
+    return parseLearned(data?.learned);
+  } catch {
+    return null;
+  }
+}
+
+/** Perfil de interesse e pesos do dia: os pesos andam um passo curto por dia rumo ao que o comportamento indica. */
+export async function loadLearning(db: SupabaseClient, userId: string, now = new Date()): Promise<{ profile: Profile; weights: Weights }> {
+  try {
+    const [signals, saved] = await Promise.all([loadSignals(db, userId, now), loadLearned(db, userId)]);
+    const profile = buildProfile(signals, now);
+    const { target } = learnWeights(signals);
+    const today = weightsForToday(saved, target, now.toISOString().slice(0, 10));
+    if (today.changed && profile.signals > 0) {
+      // Guardar é opcional: se a coluna não existe, tudo continua funcionando com o cálculo do dia.
+      void Promise.resolve(db.from("profiles").update({ learned: { weights: today.weights, day: today.day } }).eq("id", userId)).catch(() => undefined);
+    }
+    return { profile, weights: profile.signals > 0 ? today.weights : BASE_WEIGHTS };
+  } catch {
+    return { profile: EMPTY_PROFILE, weights: BASE_WEIGHTS };
   }
 }
 

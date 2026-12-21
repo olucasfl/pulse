@@ -1,5 +1,5 @@
 import type { ItemKind } from "./ingest/types";
-import { interestEffect, type Profile } from "./interest";
+import { BASE_WEIGHTS, interestEffect, LONG_SEC, type Profile, type Weights } from "./interest";
 import { topicEffect, type Topic } from "./topics";
 
 export interface Candidate {
@@ -13,6 +13,7 @@ export interface Candidate {
   title?: string;
   /** Categoria da fonte (ex.: "Fé"): entra no perfil de interesse. */
   category?: string | null;
+  durationSec?: number | null;
 }
 
 export interface ItemState {
@@ -34,6 +35,10 @@ export interface RankContext {
   coverage?: Map<string, number>;
   /** O que a pessoa assiste (aprendido do histórico): sobe ou desce itens parecidos, sem esconder nada. */
   interest?: Profile;
+  /** Pesos aprendidos (recência, afinidade, interesse, duração). Sem eles valem os padrões. */
+  weights?: Weights;
+  /** Liga a mistura final: exploração (~15%) e diversificação (fonte e tipo). Só o Início e o /feed usam. */
+  mix?: boolean;
 }
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -94,7 +99,9 @@ export function score(c: Candidate, ctx: RankContext): number {
   const explore = seeded(c.id + ctx.daySeed) * 0.25; // descoberta: empurra itens fora do padrão
   const s = ctx.states.get(c.id);
   const covered = clamp(((ctx.coverage?.get(c.id) ?? 1) - 1) * 0.3, 0, 0.9); // 2 fontes +0.3, 4 ou mais +0.9
-  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? [], c.kind === "community").delta : 0) + interestEffect(c, ctx.interest);
+  const w = ctx.weights ?? BASE_WEIGHTS;
+  const long = (c.kind === "video" || c.kind === "podcast") && c.durationSec ? (c.durationSec >= LONG_SEC ? 1 : -1) : 0;
+  let v = w.recency * recency + w.affinity * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? [], c.kind === "community").delta : 0) + w.interest * interestEffect(c, ctx.interest) + w.longBias * long;
   if (s) {
     if (s.progressPct >= 100) v -= 0.7; // já concluído
     else if (s.progressPct > 0) v += 0.2; // em andamento: não é "ignorado"
@@ -105,12 +112,78 @@ export function score(c: Candidate, ctx: RankContext): number {
 
 /** Remove os rejeitados e ordena do melhor para o pior. */
 export function rank<T extends Candidate>(items: T[], ctx: RankContext): T[] {
-  return items
+  return rankWithMeta(items, ctx).items;
+}
+
+const TOP = 20;
+const EXPLORE_SHARE = 0.15;
+const EXPLORE_AT = [4, 10, 16]; // posições (a partir de 0) onde entram os itens de exploração
+
+/** Fora do perfil: não se parece com o que a pessoa assiste e não casa com assunto que ela marcou. */
+function outsideProfile(c: Candidate, ctx: RankContext): boolean {
+  if (interestEffect(c, ctx.interest) > 0.05) return false;
+  return !(c.text && topicEffect(c.text, ctx.topics ?? [], true).delta > 0);
+}
+
+/** Mistura final: ~15% de exploração (escolha estável por dia) e diversificação por fonte e por tipo. Não remove nada. */
+export function assemble<T extends Candidate>(sorted: T[], ctx: RankContext): { items: T[]; explored: Set<string> } {
+  const explored = new Set<string>();
+  let list = sorted;
+  if (ctx.interest && ctx.interest.signals > 0 && sorted.length >= TOP + 3) {
+    const k = Math.min(Math.round(TOP * EXPLORE_SHARE), EXPLORE_AT.length);
+    const head = sorted.slice(0, TOP);
+    const tail = sorted.slice(TOP);
+    const pool = tail.filter((c) => c.kind !== "community" && outsideProfile(c, ctx)).sort((a, b) => seeded(a.id + ctx.daySeed + "x") - seeded(b.id + ctx.daySeed + "x")).slice(0, k);
+    if (pool.length > 0) {
+      const picked = new Set(pool.map((c) => c.id));
+      // Os menos bem colocados da frente cedem a vaga.
+      const kept = head.slice(0, TOP - pool.length);
+      const dropped = head.slice(TOP - pool.length);
+      pool.forEach((c, i) => { explored.add(c.id); kept.splice(Math.min(EXPLORE_AT[i], kept.length), 0, c); });
+      list = [...kept, ...dropped, ...tail.filter((c) => !picked.has(c.id))];
+    }
+  }
+  return { items: ctx.mix ? diversify(list) : list, explored };
+}
+
+/**
+ * Ordem final sem repetição chata: no máximo 2 itens seguidos da mesma fonte e, entre os 6 primeiros,
+ * no máximo 3 do mesmo tipo quando houver outros tipos. Segue a ordem original e só adianta o próximo que serve.
+ */
+export function diversify<T extends Candidate>(list: T[], opts: { maxRun?: number; head?: number; maxKindInHead?: number; window?: number } = {}): T[] {
+  const { maxRun = 2, head = 6, maxKindInHead = 3, window = 40 } = opts;
+  const rest = [...list];
+  const out: T[] = [];
+  const kindsLeft = () => new Set(rest.map((c) => c.kind));
+  while (rest.length) {
+    const run = (() => {
+      let n = 0;
+      for (let i = out.length - 1; i >= 0 && out[i].sourceId === out[out.length - 1].sourceId; i--) n++;
+      return n;
+    })();
+    const last = out[out.length - 1];
+    const countKind = (k: string) => out.filter((c) => c.kind === k).length;
+    const okAt = (c: T) => {
+      if (last && c.sourceId === last.sourceId && run >= maxRun) return false;
+      if (out.length < head && countKind(c.kind) >= maxKindInHead && [...kindsLeft()].some((k) => k !== c.kind && countKind(k) < maxKindInHead)) return false;
+      return true;
+    };
+    const idx = rest.slice(0, window).findIndex(okAt);
+    out.push(...rest.splice(idx === -1 ? 0 : idx, 1));
+  }
+  return out;
+}
+
+export interface RankMeta<T> { items: T[]; explored: Set<string> }
+
+export function rankWithMeta<T extends Candidate>(items: T[], ctx: RankContext): RankMeta<T> {
+  const sorted = items
     .filter((i) => ctx.states.get(i.id)?.liked !== -1)
     .filter((i) => i.kind === "community" || !i.text || !topicEffect(i.text, ctx.topics ?? []).blocked) // Comunidade mostra tudo; o assunto bloqueado só desce
     .map((i) => ({ i, s: score(i, ctx) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.i);
+  return assemble(sorted, ctx);
 }
 
 /** Monta o briefing: poucos itens, com mistura de tipos. */

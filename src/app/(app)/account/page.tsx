@@ -101,7 +101,7 @@ export default async function AccountPage() {
 
             <div className="mt-10" aria-labelledby="aprendeu">
               <h3 id="aprendeu" className="text-xl font-bold tracking-tight">O que o Pulse aprendeu</h3>
-              <p className="mb-4 mt-1 max-w-xl text-mu">Além do que você escolheu, o Pulse observa o que você abre, assiste, curte e salva nos últimos 60 dias e sobe conteúdo parecido, de outras fontes também. Nada some por causa disso: só muda a ordem.</p>
+              <p className="mb-4 mt-1 max-w-xl text-mu">Além do que você escolheu, o Pulse observa o que você abre, assiste, curte e salva nos últimos 60 dias e sobe conteúdo parecido, de outras fontes também. Reserva cerca de 15% da frente para coisas fora do seu perfil, evita repetir a mesma fonte e ajusta aos poucos o peso de recência, de fonte e de duração. Nada some por causa disso: só muda a ordem.</p>
               {profile.signals === 0 ? (
                 <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Ainda não aprendeu nada. Assista, ouça ou curta alguns itens e isto passa a aparecer aqui.</p>
               ) : (
@@ -118,7 +118,7 @@ export default async function AccountPage() {
               )}
               <form action={clearLearned} className="mt-4">
                 <button className={pill}>Limpar o que o Pulse aprendeu</button>
-                <p className="mt-2 max-w-xl text-xs text-mu">Apaga o seu histórico de itens abertos e o progresso de vídeos e podcasts (o &quot;Continue de onde parou&quot; e o Histórico da Biblioteca também zeram). Não apaga curtidas, &quot;não quero ver&quot; nem itens salvos, que continuam influenciando; para tirar esses, remova a avaliação ou o salvo de cada item.</p>
+                <p className="mt-2 max-w-xl text-xs text-mu">Apaga o seu histórico de itens abertos, o progresso de vídeos e podcasts e os pesos aprendidos (o &quot;Continue de onde parou&quot; e o Histórico da Biblioteca também zeram). Não apaga curtidas, &quot;não quero ver&quot; nem itens salvos, que continuam influenciando; para tirar esses, remova a avaliação ou o salvo de cada item.</p>
               </form>
             </div>
           </section>

@@ -11,6 +11,9 @@ export interface Signal {
   summary: string | null;
   /** Quando a interação aconteceu (ISO). */
   at: string;
+  /** Quando o item foi publicado (ISO): mostra se a pessoa prefere o recente ou o antigo. */
+  publishedAt?: string;
+  durationSec?: number | null;
   opened: boolean;
   progressPct: number;
   liked: -1 | 0 | 1;
@@ -226,4 +229,90 @@ export function suggestSources(p: Profile, catalog: CatalogSource[], opts: { lim
     for (const l of lists) if (i < l.length && out.length < limit) out.push(l[i]);
   }
   return out;
+}
+
+/** Pesos do ranking que mudam devagar conforme o que a pessoa faz. */
+export interface Weights {
+  recency: number;
+  /** Afinidade por fonte (curtidas e rejeições). */
+  affinity: number;
+  /** Efeito do perfil de interesse. */
+  interest: number;
+  /** -0.15 a +0.15: quem assiste coisa longa sobe duração; quem assiste curto, o contrário. */
+  longBias: number;
+}
+
+export const BASE_WEIGHTS: Weights = { recency: 1, affinity: 0.45, interest: 1, longBias: 0 };
+export const LONG_SEC = 20 * 60;
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length === 0 ? NaN : s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+
+/**
+ * Pesos "alvo" deduzidos do comportamento, sem serviço externo:
+ * - recência: se a pessoa abre o que acabou de sair, a recência pesa mais; se abre coisa antiga, menos;
+ * - afinidade: quem volta sempre nas mesmas fontes valoriza mais a fonte;
+ * - interesse: cresce com a quantidade de histórico;
+ * - duração: proporção de vídeos e podcasts longos que ela assiste.
+ * Com pouco histórico o alvo fica perto do padrão (confiança = histórico / 40).
+ */
+export function learnWeights(signals: Signal[]): { target: Weights; confidence: number } {
+  const engaged = signals.filter((s) => engagement(s) > 0);
+  const confidence = Math.min(1, engaged.length / 40);
+  if (engaged.length < 5) return { target: BASE_WEIGHTS, confidence: 0 };
+  const mix = (base: number, goal: number) => base + confidence * (goal - base);
+
+  const ages = engaged.flatMap((s) => (s.publishedAt ? [(new Date(s.at).getTime() - new Date(s.publishedAt).getTime()) / 3_600_000] : [])).filter((h) => h >= 0);
+  const med = median(ages);
+  const recencyGoal = Number.isNaN(med) ? 1 : med < 24 ? 1.35 : med < 72 ? 1.1 : med < 168 ? 1 : 0.7;
+
+  const perSource = new Map<string, number>();
+  for (const s of engaged) perSource.set(s.sourceId, (perSource.get(s.sourceId) ?? 0) + 1);
+  const loyal = engaged.filter((s) => (perSource.get(s.sourceId) ?? 0) >= 3).length / engaged.length;
+  const affinityGoal = loyal > 0.6 ? 0.7 : loyal < 0.25 ? 0.3 : 0.45;
+
+  const timed = engaged.filter((s) => (s.kind === "video" || s.kind === "podcast") && (s.durationSec ?? 0) > 0);
+  const longShare = timed.length >= 3 ? timed.filter((s) => (s.durationSec ?? 0) >= LONG_SEC).length / timed.length : 0.5;
+
+  return {
+    confidence,
+    target: {
+      recency: mix(BASE_WEIGHTS.recency, recencyGoal),
+      affinity: mix(BASE_WEIGHTS.affinity, affinityGoal),
+      interest: mix(BASE_WEIGHTS.interest, 1.3),
+      longBias: mix(0, (longShare - 0.5) * 0.3),
+    },
+  };
+}
+
+/** Anda uma fração do caminho até o alvo (mudança lenta): cada dia mexe só `rate` da diferença. */
+export function stepWeights(prev: Weights, target: Weights, rate = 0.25): Weights {
+  const k = (a: number, b: number) => a + (b - a) * rate;
+  return { recency: k(prev.recency, target.recency), affinity: k(prev.affinity, target.affinity), interest: k(prev.interest, target.interest), longBias: k(prev.longBias, target.longBias) };
+}
+
+/** Lê o estado salvo (jsonb) com segurança: qualquer coisa fora do esperado volta ao padrão. */
+export function parseLearned(raw: unknown): { weights: Weights; day: string } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { weights?: Record<string, unknown>; day?: unknown };
+  const w = r.weights;
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  if (!w || typeof r.day !== "string") return null;
+  return {
+    day: r.day,
+    weights: {
+      recency: num(w.recency, 0.5, 1.6, BASE_WEIGHTS.recency),
+      affinity: num(w.affinity, 0.2, 0.9, BASE_WEIGHTS.affinity),
+      interest: num(w.interest, 0.7, 1.5, BASE_WEIGHTS.interest),
+      longBias: num(w.longBias, -0.15, 0.15, 0),
+    },
+  };
+}
+
+/** Os pesos do dia: se ainda não foram atualizados hoje, dá um passo curto em direção ao alvo. */
+export function weightsForToday(saved: { weights: Weights; day: string } | null, target: Weights, today: string): { weights: Weights; day: string; changed: boolean } {
+  if (saved && saved.day === today) return { ...saved, changed: false };
+  return { weights: stepWeights(saved?.weights ?? BASE_WEIGHTS, target), day: today, changed: true };
 }

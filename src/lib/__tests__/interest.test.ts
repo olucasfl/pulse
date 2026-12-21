@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildProfile, engagement, interestEffect, interestReason, suggestSources, tokenize, type CatalogSource, type Signal } from "../interest";
-import { rank, type Candidate } from "../rank";
+import { BASE_WEIGHTS, buildProfile, engagement, interestEffect, interestReason, learnWeights, parseLearned, stepWeights, suggestSources, tokenize, weightsForToday, type CatalogSource, type Signal } from "../interest";
+import { assemble, diversify, rank, type Candidate, type RankContext } from "../rank";
+import { whyLabel } from "../data";
 import { TOOLS } from "../mcp/tools";
 
 const NOW = new Date("2026-12-21T12:00:00Z");
@@ -132,5 +133,118 @@ describe("suggestSources", () => {
 describe("MCP suggest_sources", () => {
   it("é só de leitura", () => {
     expect(TOOLS.find((t) => t.name === "suggest_sources")?.annotations.readOnlyHint).toBe(true);
+  });
+});
+
+describe("pesos aprendidos", () => {
+  const many = (n: number, o: Partial<Signal> = {}) => Array.from({ length: n }, (_, i) => sig({ title: "Item " + i, itemId: "i" + i, sourceId: "src" + (i % 4), ...o }));
+  it("com pouco histórico, fica no padrão", () => {
+    expect(learnWeights(many(3)).target).toEqual(BASE_WEIGHTS);
+    expect(learnWeights([]).confidence).toBe(0);
+  });
+  it("quem abre o que acabou de sair valoriza mais a recência; quem abre coisa antiga, menos", () => {
+    const fresh = learnWeights(many(40, { at: daysAgo(1), publishedAt: new Date(NOW.getTime() - 2 * 3_600_000 - 86_400_000).toISOString() })).target;
+    const old = learnWeights(many(40, { at: daysAgo(1), publishedAt: daysAgo(30) })).target;
+    expect(fresh.recency).toBeGreaterThan(1);
+    expect(old.recency).toBeLessThan(1);
+  });
+  it("quem sempre volta nas mesmas fontes sobe a afinidade de fonte", () => {
+    const loyal = learnWeights(many(40, { publishedAt: daysAgo(2) })).target; // 4 fontes, 10 itens cada
+    const spread = learnWeights(Array.from({ length: 40 }, (_, i) => sig({ title: "t" + i, itemId: "i" + i, sourceId: "s" + i, publishedAt: daysAgo(2) }))).target;
+    expect(loyal.affinity).toBeGreaterThan(0.45);
+    expect(spread.affinity).toBeLessThan(0.45);
+  });
+  it("quem assiste coisa longa ganha viés para duração; quem assiste curto, o oposto", () => {
+    const long = learnWeights(many(40, { durationSec: 3600 })).target;
+    const short = learnWeights(many(40, { durationSec: 90 })).target;
+    expect(long.longBias).toBeGreaterThan(0.05);
+    expect(short.longBias).toBeLessThan(-0.05);
+    expect(long.longBias).toBeLessThanOrEqual(0.15);
+  });
+  it("muda devagar: um passo por dia anda só uma fração", () => {
+    const target = { recency: 1.4, affinity: 0.7, interest: 1.3, longBias: 0.15 };
+    const d1 = stepWeights(BASE_WEIGHTS, target);
+    expect(d1.recency).toBeCloseTo(1.1, 5);
+    expect(d1.recency).toBeLessThan(target.recency);
+    const hoje = weightsForToday(null, target, "2026-12-21");
+    expect(hoje.changed).toBe(true);
+    expect(weightsForToday(hoje, target, "2026-12-21").changed).toBe(false);
+    expect(weightsForToday(hoje, target, "2026-12-22").weights.recency).toBeGreaterThan(hoje.weights.recency);
+  });
+  it("estado salvo estranho volta ao padrão sem quebrar", () => {
+    expect(parseLearned(null)).toBeNull();
+    expect(parseLearned("x")).toBeNull();
+    expect(parseLearned({ day: "2026-12-21", weights: { recency: "abc", affinity: 99 } })?.weights).toEqual({ recency: 1, affinity: 0.9, interest: 1, longBias: 0 });
+  });
+});
+
+describe("mistura final: exploração e diversificação", () => {
+  const ctx = (interest = buildProfile([sig({ title: "Católicos e a liturgia da missa" })], NOW)): RankContext => ({ now: NOW, states: new Map(), sourceAffinity: new Map(), daySeed: "2026-12-21", interest, mix: true });
+  const cand = (id: string, source: string, text: string, kind: Candidate["kind"] = "news"): Candidate => ({ id, sourceId: source, kind, publishedAt: NOW.toISOString(), text, title: text });
+  const list = (): Candidate[] => [
+    ...Array.from({ length: 20 }, (_, i) => cand("p" + i, "s" + (i % 7), "Católicos e a liturgia da missa " + i)),
+    ...Array.from({ length: 12 }, (_, i) => cand("o" + i, "x" + i, "Clima e tempo na semana " + i)),
+  ];
+  it("coloca cerca de 15% de itens fora do perfil no topo, sempre os mesmos no mesmo dia, sem tirar nada", () => {
+    const a = assemble(list(), ctx());
+    const b = assemble(list(), ctx());
+    expect(a.items.map((i) => i.id)).toEqual(b.items.map((i) => i.id));
+    expect(a.items).toHaveLength(32);
+    expect(new Set(a.items.map((i) => i.id)).size).toBe(32);
+    expect(a.explored.size).toBe(3);
+    for (const id of a.explored) expect(id.startsWith("o")).toBe(true);
+    const top = a.items.slice(0, 20).filter((i) => i.id.startsWith("o")).length;
+    expect(top).toBe(3);
+    const outro = assemble(list(), { ...ctx(), daySeed: "2026-12-22" });
+    expect([...outro.explored].sort()).not.toEqual([...a.explored].sort());
+  });
+  it("sem histórico não explora nem reordena", () => {
+    const l = list();
+    expect(assemble(l, ctx(buildProfile([], NOW))).items.map((i) => i.id)).toEqual(l.map((i) => i.id));
+  });
+  it("conversa nunca é escolhida como exploração", () => {
+    const l = [...list().slice(0, 20), ...Array.from({ length: 6 }, (_, i) => cand("c" + i, "c" + i, "Clima tempo " + i, "community"))];
+    for (const id of assemble(l, ctx()).explored) expect(id.startsWith("c")).toBe(false);
+  });
+  it("no máximo 2 seguidos da mesma fonte e mistura de tipos nos 6 primeiros, sem perder item", () => {
+    const l: Candidate[] = [
+      ...Array.from({ length: 6 }, (_, i) => cand("a" + i, "A", "t", "video")),
+      ...Array.from({ length: 4 }, (_, i) => cand("b" + i, "B" + i, "t", "podcast")),
+      ...Array.from({ length: 4 }, (_, i) => cand("n" + i, "N" + i, "t", "news")),
+    ];
+    const out = diversify(l);
+    expect(out).toHaveLength(l.length);
+    expect(new Set(out.map((i) => i.id)).size).toBe(l.length);
+    let run = 1;
+    for (let i = 1; i < out.length; i++) {
+      run = out[i].sourceId === out[i - 1].sourceId ? run + 1 : 1;
+      expect(run).toBeLessThanOrEqual(2);
+    }
+    const kinds = out.slice(0, 6).map((i) => i.kind);
+    for (const k of ["video", "podcast", "news"]) expect(kinds.filter((x) => x === k).length).toBeLessThanOrEqual(3);
+    expect(new Set(kinds).size).toBeGreaterThanOrEqual(2);
+  });
+  it("só uma fonte na lista: mantém tudo (a regra não pode esconder)", () => {
+    const l = Array.from({ length: 5 }, (_, i) => cand("z" + i, "Z", "t"));
+    expect(diversify(l).map((i) => i.id)).toEqual(l.map((i) => i.id));
+  });
+  it("viés de duração sobe vídeo longo para quem assiste longo", () => {
+    const base = { now: NOW, states: new Map(), sourceAffinity: new Map(), daySeed: "x", weights: { ...BASE_WEIGHTS, longBias: 0.15 } } as RankContext;
+    const a = { ...cand("curto", "s1", "x", "video"), durationSec: 90 };
+    const b = { ...cand("longo", "s2", "x", "video"), durationSec: 3600 };
+    expect(rank([a, b], base).map((i) => i.id)).toEqual(["longo", "curto"]);
+  });
+});
+
+describe("motivo da recomendação", () => {
+  const p = buildProfile([sig({ title: "Católicos e a liturgia da missa" })], NOW);
+  it("explora, parecido, canal, assunto e área, nessa ordem de prioridade", () => {
+    const c = { id: "1", text: "Católicos e a liturgia da missa", sourceId: "outro", sourceTitle: "Padre Paulo", category: "Fé" };
+    expect(whyLabel(c, p, [], new Set(["1"]))).toBe("Para você descobrir");
+    expect(whyLabel(c, p, [], new Set())).toBe("Porque você assiste Ariel Lazari");
+    expect(whyLabel({ ...c, text: "Outro texto", sourceId: "ariel" }, p, [], new Set())).toBe("Do canal que você acompanha");
+    expect(whyLabel({ ...c, text: "Placa de vídeo nova", category: null }, p, [{ topic: "placa de video", weight: 2 }], new Set())).toBe("Assunto que você marcou: placa de video");
+    expect(whyLabel({ ...c, text: "Outro texto qualquer", sourceId: "z" }, p, [], new Set())).toBe("Da área que você acompanha: Fé");
+    expect(whyLabel({ ...c, text: "Outro texto qualquer", sourceId: "z", category: "Esportes" }, p, [], new Set())).toBeNull();
   });
 });
