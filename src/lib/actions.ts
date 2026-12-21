@@ -9,6 +9,7 @@ import { ingestAll, ingestSource } from "./ingest/run";
 import { isLocalMode } from "./local/mode";
 import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
+import { safeNext } from "./oauth";
 
 async function requireUser() {
   const db = await createClient();
@@ -20,13 +21,15 @@ async function requireUser() {
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
 export async function signIn(_: string | null, fd: FormData): Promise<string | null> {
+  const next = safeNext(fd.get("next"));
   const db = await createClient();
   const { error } = await db.auth.signInWithPassword({ email: text(fd, "email"), password: text(fd, "password") });
   if (error) return "E-mail ou senha incorretos.";
-  redirect("/");
+  redirect(next);
 }
 
 export async function signUp(_: string | null, fd: FormData): Promise<string | null> {
+  const next = safeNext(fd.get("next"));
   const password = text(fd, "password");
   if (password.length < 8) return "A senha precisa ter pelo menos 8 caracteres.";
   const db = await createClient();
@@ -37,7 +40,7 @@ export async function signUp(_: string | null, fd: FormData): Promise<string | n
   });
   if (error) return error.message;
   if (!data.session) return "Conta criada. Confirme o e-mail que enviamos para entrar.";
-  redirect("/");
+  redirect(next);
 }
 
 export async function signOut() {
@@ -104,11 +107,12 @@ export async function setSubscribed(sourceId: string, on: boolean) {
 
 // ---------- Entrada sem conta e conta ----------
 
-export async function signInGuest() {
+export async function signInGuest(fd?: FormData) {
+  const next = safeNext(fd?.get("next"));
   const db = await createClient();
   const { error } = await db.auth.signInAnonymously();
   if (error) redirect("/login?erro=sem-conta");
-  redirect("/");
+  redirect(next);
 }
 
 export async function upgradeAccount(_: string | null, fd: FormData): Promise<string | null> {

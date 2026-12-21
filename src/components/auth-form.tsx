@@ -21,7 +21,11 @@ const POINTS = [
 export function AuthForm({ mode, action }: Props) {
   const [message, formAction, pending] = useActionState(action, null);
   const signup = mode === "signup";
-  const erro = useSearchParams().get("erro");
+  const params = useSearchParams();
+  const erro = params.get("erro");
+  const next = params.get("next");
+  const nextQs = next ? `?next=${encodeURIComponent(next)}` : "";
+  const hiddenNext = next ? <input type="hidden" name="next" value={next} /> : null;
   const urlError = erro === "link" ? "Link de confirmação inválido ou expirado." : erro === "sem-conta" ? "A entrada sem conta não está ativada neste projeto." : null;
   const error = message ?? urlError;
 
@@ -57,6 +61,7 @@ export function AuthForm({ mode, action }: Props) {
           </div>
 
           <form action={formAction} className="grid gap-4">
+            {hiddenNext}
             {signup && (
               <div>
                 <label htmlFor="name" className={label}>Nome <span className="font-normal text-mu">(opcional)</span></label>
@@ -92,13 +97,14 @@ export function AuthForm({ mode, action }: Props) {
           </div>
 
           <form action={signInGuest} className="grid gap-2">
+            {hiddenNext}
             <button className="btn-ghost w-full">Entrar sem conta</button>
             <p className="text-center text-sm text-mu">Dá para criar a conta depois, sem perder o que você salvou.</p>
           </form>
 
           <p className="text-center text-mu">
             {signup ? "Já tem conta? " : "Ainda não tem conta? "}
-            <Link href={signup ? "/login" : "/signup"} className="font-semibold text-tx underline underline-offset-4">
+            <Link href={`${signup ? "/login" : "/signup"}${nextQs}`} className="font-semibold text-tx underline underline-offset-4">
               {signup ? "Entrar" : "Criar conta"}
             </Link>
           </p>
