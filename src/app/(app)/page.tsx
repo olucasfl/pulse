@@ -39,8 +39,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   }
 
   const suggestionViews = suggestions.map((x) => ({ id: x.source.id, title: x.source.title, kind: x.source.kind, category: x.source.category, lang: x.source.lang, reason: x.reason }));
-  const [hero, ...restBriefing] = briefing;
+  const slides = briefing.slice(0, 5); // o herói gira por estes
   const used = new Set(briefing.map((b) => b.id));
+  // A lateral mostra o que sobrou do briefing e completa com o melhor do resto do feed.
+  const restBriefing = [...briefing.slice(5), ...feed.filter((f) => !used.has(f.id))].slice(0, 5);
   const resume = feed.filter((f) => f.progressPct > 0 && f.progressPct < 100);
   const by = (kind: "video" | "podcast" | "news" | "community") => feed.filter((f) => f.kind === kind && !used.has(f.id)).slice(0, 10);
 
@@ -53,13 +55,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </p>
       )}
       <div className="mt-3 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        {hero && <Billboard item={hero} greeting={hello.replace(/\.$/, "")} count={briefing.length} />}
+        {slides.length > 0 && <Billboard items={slides} greeting={hello.replace(/\.$/, "")} />}
         {restBriefing.length > 0 && (
           <aside aria-labelledby="briefing-t" className="surface flex flex-col p-5">
-            <h2 id="briefing-t" className="sect-title !text-xl">Seu briefing de hoje</h2>
-            <p className="sect-sub">O que mais combina com você agora.</p>
+            <h2 id="briefing-t" className="sect-title !text-xl">Mais para você hoje</h2>
+            <p className="sect-sub">Além dos destaques ao lado.</p>
             <ol className="mt-4 grid gap-1 divide-y divide-ln">
-              {restBriefing.slice(0, 5).map((i) => (
+              {restBriefing.map((i) => (
                 <li key={i.id} className="pt-1 first:pt-0"><Compact item={i} /></li>
               ))}
             </ol>
