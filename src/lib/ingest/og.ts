@@ -3,6 +3,52 @@ import { assertPublicHttpUrl, blockedByTestMode } from "./fetch";
 const UA = "PulseBot/0.1 (+https://github.com/olucasfl/pulse)";
 const MAX_HEAD_BYTES = 200_000;
 
+// --- Google Notícias: os links novos só se abrem perguntando ao próprio Google (frágil, por isso com freio) ---
+let googleBlockedUntil = 0;
+let googleLast = Promise.resolve();
+
+/** Lê a resposta do batchexecute e devolve o endereço da matéria, ou null. */
+export function parseBatchexecute(text: string): string | null {
+  try {
+    const part = text.split("\n\n")[1];
+    const inner = JSON.parse(JSON.parse(part)[0][2]);
+    const url = inner[1];
+    return typeof url === "string" && /^https?:\/\//.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Pergunta ao Google a página real de um link novo do Google Notícias. Espaçado e com freio: se ele recusar, para por 10 min. */
+export async function resolveGoogleNewsOnline(url: string, timeoutMs = 4_000): Promise<string | null> {
+  if (Date.now() < googleBlockedUntil) return null;
+  const id = new URL(url).pathname.split("/").pop() ?? "";
+  if (!id) return null;
+  const turn = googleLast.then(() => new Promise<void>((r) => setTimeout(r, 700)));
+  googleLast = turn;
+  await turn;
+  if (Date.now() < googleBlockedUntil) return null;
+  try {
+    const page = await fetch(`https://news.google.com/rss/articles/${encodeURIComponent(id)}`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(timeoutMs) });
+    if (page.status === 429) { googleBlockedUntil = Date.now() + 10 * 60_000; return null; }
+    const html = await page.text();
+    const sg = /data-n-a-sg="([^"]+)"/.exec(html)?.[1];
+    const ts = /data-n-a-ts="([^"]+)"/.exec(html)?.[1];
+    if (!sg || !ts) return null;
+    const inner = JSON.stringify(["garturlreq", [["X", "X", ["X", "X"], null, null, 1, 1, "US:en", null, 1, null, null, null, null, null, 0, 1], "X", "X", 1, [1, 1, 1], 1, 1, null, 0, 0, null, 0], id, Number(ts), sg]);
+    const res = await fetch("https://news.google.com/_/DotsSplashUi/data/batchexecute", {
+      method: "POST",
+      headers: { "user-agent": "Mozilla/5.0", "content-type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: new URLSearchParams({ "f.req": JSON.stringify([[["Fbv4je", inner, null, "generic"]]]) }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status === 429) { googleBlockedUntil = Date.now() + 10 * 60_000; return null; }
+    return parseBatchexecute(await res.text());
+  } catch {
+    return null;
+  }
+}
+
 /** Links do Google Notícias do formato antigo carregam o endereço real em base64; os novos não dá para abrir sem chamar o Google. */
 export function decodeGoogleNewsUrl(url: string): string | null {
   let u: URL;
@@ -58,8 +104,12 @@ async function readHead(res: Response): Promise<string> {
 /** Abre a página da notícia e devolve a imagem de capa, ou null se não achar. Nunca lança erro. */
 export async function fetchOgImage(articleUrl: string, timeoutMs = 4_000): Promise<string | null> {
   try {
-    const real = decodeGoogleNewsUrl(articleUrl) ?? articleUrl;
-    if (new URL(real).hostname === "news.google.com") return null; // formato novo: sem como resolver aqui
+    let real = decodeGoogleNewsUrl(articleUrl) ?? articleUrl;
+    if (new URL(real).hostname === "news.google.com") {
+      if (blockedByTestMode(real)) return null;
+      real = (await resolveGoogleNewsOnline(real)) ?? ""; // se o Google recusar, fica sem capa
+      if (!real) return null;
+    }
     assertPublicHttpUrl(real);
     if (blockedByTestMode(real)) return null;
     const res = await fetch(real, { headers: { "user-agent": UA, accept: "text/html" }, signal: AbortSignal.timeout(timeoutMs), redirect: "follow" });

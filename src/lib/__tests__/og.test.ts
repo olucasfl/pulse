@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeGoogleNewsUrl, pickOgImage } from "../ingest/og";
+import { decodeGoogleNewsUrl, parseBatchexecute, pickOgImage } from "../ingest/og";
 
 describe("capa das notícias (og:image)", () => {
   it("lê og:image em qualquer ordem de atributos e resolve caminho relativo", () => {
@@ -19,5 +19,12 @@ describe("capa das notícias (og:image)", () => {
     expect(decodeGoogleNewsUrl(`https://news.google.com/rss/articles/${id}?oc=5`)).toBe(real);
     expect(decodeGoogleNewsUrl("https://news.google.com/rss/articles/AU_yqLabcdefghijklmnop")).toBeNull();
     expect(decodeGoogleNewsUrl("https://g1.globo.com/x")).toBeNull();
+  });
+  it("lê a resposta do Google (batchexecute) e recusa lixo", () => {
+    const inner = JSON.stringify(["garturlres", "https://www.cnnbrasil.com.br/economia/x/", 1]);
+    const body = JSON.stringify([["wrb.fr", "Fbv4je", inner, null, null, null, "generic"]]);
+    expect(parseBatchexecute(`)]}'\n\n${body}\n`)).toBe("https://www.cnnbrasil.com.br/economia/x/");
+    expect(parseBatchexecute("<html>429</html>")).toBeNull();
+    expect(parseBatchexecute(`)]}'\n\n${JSON.stringify([["wrb.fr", "Fbv4je", JSON.stringify(["x", "nao-e-url"])]])}`)).toBeNull();
   });
 });
