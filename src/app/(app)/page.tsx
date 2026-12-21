@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Billboard } from "@/components/billboard";
-import { ItemCard } from "@/components/item-card";
+import { Compact, Tile } from "@/components/cards";
+import { ShelfSection } from "@/components/section";
 import { RefreshButton } from "@/components/refresh-button";
-import { RowSection } from "@/components/row-section";
 import { Suggestions } from "@/components/suggestions";
 import { getBriefing, getSuggestions, loadPrefs } from "@/lib/data";
 import { firstName } from "@/lib/name";
@@ -13,8 +13,6 @@ function greeting() {
   const h = (new Date().getUTCHours() + 21) % 24; // horário de Brasília
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
-
-const W = "w-[17rem] md:w-[20rem]";
 
 // A busca automática do primeiro acesso (quando o Início abre sem itens) roda dentro desta página.
 export const maxDuration = 60;
@@ -46,45 +44,45 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   const resume = feed.filter((f) => f.progressPct > 0 && f.progressPct < 100);
   const by = (kind: "video" | "podcast" | "news" | "community") => feed.filter((f) => f.kind === kind && !used.has(f.id)).slice(0, 10);
 
+  const W = "w-[15.5rem] md:w-[19rem]";
   return (
-    <main className="mx-auto max-w-7xl">
+    <main className="mx-auto max-w-[90rem] pt-2">
       {fresh && (
         <p role="status" className="rise mt-4 rounded-2xl border border-ln bg-sf px-5 py-3 text-sm text-mu">
           <b className="text-tx">Seu Pulse está pronto{name ? `, ${name}` : ""}.</b> Escolhi as fontes pelas suas respostas. Se algo não combinar, ajuste em <Link href="/sources" className="underline underline-offset-4">Fontes</Link> ou em <Link href="/account" className="underline underline-offset-4">Conta</Link>.
         </p>
       )}
-      {hero && <Billboard item={hero} greeting={hello.replace(/\.$/, "")} count={briefing.length} />}
-      {restBriefing.length > 0 && (
-        <section className="mt-14 md:mt-20" aria-labelledby="briefing-t">
-          <h2 id="briefing-t" className="text-2xl font-bold tracking-tight md:text-4xl">Seu briefing de hoje</h2>
-          <p className="mt-1 text-mu">O que mais combina com você agora, em ordem.</p>
-          <ol className="mt-6 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {restBriefing.map((i, n) => (
-              <li key={i.id} className="min-w-0">
-                <span aria-hidden className="mb-2 block font-mono text-xs font-semibold tracking-widest text-mu">{String(n + 2).padStart(2, "0")}</span>
-                <ItemCard item={i} />
-              </li>
-            ))}
-          </ol>
-        </section>
+      <div className="mt-3 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {hero && <Billboard item={hero} greeting={hello.replace(/\.$/, "")} count={briefing.length} />}
+        {restBriefing.length > 0 && (
+          <aside aria-labelledby="briefing-t" className="surface flex flex-col p-5">
+            <h2 id="briefing-t" className="sect-title !text-xl">Seu briefing de hoje</h2>
+            <p className="sect-sub">O que mais combina com você agora.</p>
+            <ol className="mt-4 grid gap-1 divide-y divide-ln">
+              {restBriefing.slice(0, 5).map((i) => (
+                <li key={i.id} className="pt-1 first:pt-0"><Compact item={i} /></li>
+              ))}
+            </ol>
+          </aside>
+        )}
+      </div>
+      {resume.length > 0 && (
+        <ShelfSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">
+          {resume.map((i) => <Tile key={i.id} item={i} className={W} />)}
+        </ShelfSection>
       )}
       <Suggestions compact items={suggestionViews} />
-      {resume.length > 0 && (
-        <RowSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">
-          {resume.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
-        </RowSection>
-      )}
       {([
-        ["community", "O que estão falando", "Assuntos do momento que muita gente comenta, mesmo sem virar notícia de portal."],
-        ["video", "Para assistir agora", "Vídeos novos dos canais que você acompanha."],
-        ["podcast", "Para ouvir", "Episódios para o trânsito, a academia ou a louça."],
-        ["news", "Para ler com calma", "Notícias das fontes que você escolheu."],
-      ] as const).map(([kind, title, sub]) => {
+        ["community", "Em alta agora", "O que muita gente comenta neste momento, mesmo sem virar notícia de portal.", "/comunidade"],
+        ["video", "Para assistir agora", "Vídeos novos dos canais que você acompanha e do que você tem visto.", "/assistir?type=video"],
+        ["podcast", "Para ouvir", "Episódios para o trânsito, a academia ou a louça.", "/assistir?type=podcast"],
+        ["news", "Para ler com calma", "Notícias das fontes que você escolheu.", "/noticias"],
+      ] as const).map(([kind, title, sub, href]) => {
         const items = by(kind);
         return items.length ? (
-          <RowSection key={kind} title={title} sub={sub} href={kind === "community" ? "/comunidade" : kind === "news" ? "/noticias" : `/assistir?type=${kind}`}>
-            {items.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
-          </RowSection>
+          <ShelfSection key={kind} title={title} sub={sub} href={href}>
+            {items.map((i) => <Tile key={i.id} item={i} className={W} actions={kind !== "community"} />)}
+          </ShelfSection>
         ) : null;
       })}
     </main>
