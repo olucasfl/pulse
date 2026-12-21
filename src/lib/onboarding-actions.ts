@@ -31,8 +31,15 @@ async function finish(db: Awaited<ReturnType<typeof createClient>>, userId: stri
 export async function finishOnboarding(input: unknown): Promise<{ error: string } | void> {
   const { db, user } = await requireUser();
   const answers = validateAnswers(input);
-  const { data: rows, error } = await db.from("sources").select("id, kind, title, category, lang, is_default").is("created_by", null);
-  if (error || !rows?.length) return { error: "O catálogo de fontes está vazio. Rode o seed.sql no Supabase e tente de novo." };
+  const cols = "id, kind, title, category, lang, is_default";
+  let { data: rows, error } = await db.from("sources").select(cols).is("created_by", null);
+  if (error || !rows?.length) {
+    // O catálogo é público: se a leitura da sessão falhar, tenta pelo servidor.
+    const r2 = await createAdminClient().from("sources").select(cols).is("created_by", null);
+    if (r2.data?.length) { rows = r2.data; error = null; } else error = r2.error ?? error;
+  }
+  if (error) return { error: `Não consegui ler o catálogo de fontes: ${error.message}` };
+  if (!rows?.length) return { error: "O catálogo de fontes está vazio. Rode o seed.sql no Supabase e tente de novo." };
   const catalog: CatalogSource[] = rows.map((r) => ({ id: r.id as string, kind: r.kind as ItemKind, title: r.title as string, category: (r.category as string | null) ?? null, lang: (r.lang as "pt" | "en" | null) ?? null, isDefault: Boolean(r.is_default) }));
   const { ids } = pickSources(catalog, answers);
 
