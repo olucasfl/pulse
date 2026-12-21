@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getBriefing, getLibrary, getRankedFeed, getSources, type SourceEntry } from "../data";
 import { deleteTopic, loadTopics, normalize, saveTopic, WEIGHT_LABEL } from "../topics";
 import type { FeedEntry } from "../types";
+import { addUserSource, refreshUserSources, searchPodcasts } from "../sources-core";
+import { limited } from "../ratelimit";
 import type { Backend, ToolDef } from "./protocol";
 
 const read = { readOnlyHint: true, destructiveHint: false } as const;
@@ -20,6 +22,9 @@ export const TOOLS: ToolDef[] = [
   { name: "set_topic", title: "Preferência de assunto", description: "Dá mais ou menos peso a um assunto em texto livre (ex.: \"futebol\", \"inteligência artificial\"). Casa com título, resumo e fonte. weight: 2 muito mais, 1 mais, -1 menos, -2 nunca mostrar. Vale para o feed e o briefing.", inputSchema: { type: "object", properties: { topic: { type: "string", description: "Assunto, de 2 a 60 caracteres" }, weight: { type: "number", enum: [-2, -1, 1, 2] } }, required: ["topic", "weight"] }, annotations: write },
   { name: "remove_topic", title: "Remover preferência de assunto", description: "Volta um assunto ao normal, sem peso extra.", inputSchema: { type: "object", properties: { topic: { type: "string" } }, required: ["topic"] }, annotations: write },
   { name: "set_source", title: "Ligar ou desligar fonte", description: "Liga ou desliga uma fonte já existente (use list_sources para achar). Aceita o id ou o nome. Não cria fontes novas.", inputSchema: { type: "object", properties: { source: { type: "string", description: "ID ou nome da fonte" }, enabled: { type: "boolean" } }, required: ["source", "enabled"] }, annotations: write },
+  { name: "search_podcasts", title: "Procurar podcasts", description: "Procura podcasts pelo nome (busca pública da Apple) e devolve o endereço do feed de cada um. Use antes de add_source quando você só sabe o nome do podcast.", inputSchema: { type: "object", properties: { query: { type: "string", description: "Nome ou tema, ex.: \"Flow Podcast\"" } }, required: ["query"] }, annotations: read },
+  { name: "add_source", title: "Adicionar fonte nova", description: "Cria uma fonte que não está no catálogo e já liga para o usuário, com a primeira coleta na hora. Aceita link de site ou feed RSS, canal do YouTube (link ou @nome), subreddit (r/assunto), perfil do Bluesky ou Mastodon. Para podcast por nome, use search_podcasts e passe o feed. Antes, confira com list_sources se ela já existe.", inputSchema: { type: "object", properties: { source: { type: "string", description: "Link, @canal, r/assunto ou endereço do feed" }, kind: { type: "string", enum: ["news", "video", "podcast", "community"], description: "Opcional: só se a detecção automática errar" } }, required: ["source"] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
+  { name: "refresh_now", title: "Atualizar agora", description: "Busca conteúdo novo nas fontes ligadas do usuário agora, em vez de esperar a coleta diária. Fontes coletadas há menos de 10 minutos são puladas. Use depois de ligar ou adicionar fontes, e então chame get_feed ou get_briefing.", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
 ];
 
 const sourceBrief = (s: SourceEntry) => ({ id: s.id, nome: s.title, tipo: s.kind, categoria: s.category, idioma: s.lang, ativa: s.subscribed });
@@ -124,6 +129,20 @@ export function makeBackend(db: SupabaseClient, userId: string, scope: "read" | 
             : await db.from("user_sources").delete().eq("user_id", userId).eq("source_id", s.id);
           if (error) throw new Error("Não foi possível alterar a fonte.");
           return `${s.title}: ${on ? "ligada" : "desligada"}.`;
+        }
+        case "search_podcasts": {
+          if (limited(`mcp-pod:${userId}`, 20)) throw new Error("Muitas buscas seguidas. Espere um minuto.");
+          const hits = await searchPodcasts(String(args.query ?? ""));
+          return JSON.stringify(hits.length ? hits : { aviso: "Nenhum podcast encontrado com esse nome." }, null, 1);
+        }
+        case "add_source": {
+          if (limited(`mcp-add:${userId}`, 10)) throw new Error("Muitas fontes adicionadas em pouco tempo. Espere um minuto.");
+          const r = await addUserSource(db, userId, String(args.source ?? ""), args.kind ? String(args.kind) : undefined);
+          return `${r.title} (${r.kind}): ${r.created ? "fonte nova criada, coletada e ligada" : "já existia no catálogo, agora ligada"}.`;
+        }
+        case "refresh_now": {
+          if (limited(`mcp-refresh:${userId}`, 3)) throw new Error("Atualização pedida várias vezes seguidas. Espere um minuto.");
+          return await refreshUserSources(db, userId, 25_000);
         }
         default:
           throw new Error("Ferramenta desconhecida");

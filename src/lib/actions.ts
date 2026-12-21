@@ -4,10 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
-import { resolveSource } from "./ingest/resolve";
-import { inferKind } from "./ingest/community";
-import { ingestAll, ingestIds, ingestSource } from "./ingest/run";
-import { isLocalMode } from "./local/mode";
+import { addUserSource, refreshUserSources } from "./sources-core";
 import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
 import { safeNext } from "./oauth";
@@ -78,22 +75,7 @@ export async function setProgress(itemId: string, pct: number) {
 export async function addSource(_: string | null, fd: FormData): Promise<string | null> {
   const { db, user } = await requireUser();
   try {
-    const { feedUrl, feed } = await resolveSource(text(fd, "url"));
-    const kind = inferKind(feedUrl, feed.kind, text(fd, "kind"));
-    const { data: existing } = await db.from("sources").select("id").eq("feed_url", feedUrl).maybeSingle();
-    let id = existing?.id as string | undefined;
-    if (!id) {
-      const { data, error } = await db
-        .from("sources")
-        .insert({ kind, title: feed.title || new URL(feedUrl).hostname, feed_url: feedUrl, site_url: feed.siteUrl, created_by: user.id })
-        .select("id")
-        .single();
-      if (error) return error.message;
-      id = data.id as string;
-      // Primeira coleta já aqui, para a fonte nova aparecer no feed na hora.
-      await ingestSource(createAdminClient(), { id, kind, feed_url: feedUrl });
-    }
-    await db.from("user_sources").upsert({ user_id: user.id, source_id: id }, { onConflict: "user_id,source_id" });
+    await addUserSource(db, user.id, text(fd, "url"), text(fd, "kind"));
   } catch (e) {
     return e instanceof Error ? e.message : "Não foi possível adicionar essa fonte.";
   }
@@ -234,22 +216,9 @@ export async function unlinkTelegram() {
  */
 export async function refreshNow(): Promise<string> {
   const { db, user } = await requireUser();
-  if (isLocalMode()) {
-    const results = await ingestAll(createAdminClient());
-    const ok = results.filter((r) => r.ok).length;
-    const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
-    revalidatePath("/", "layout");
-    return `${ok} de ${results.length} fontes atualizadas, ${items} itens.`;
-  }
-  const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", user.id);
-  const ids = (subs ?? []).map((r) => r.source_id as string);
-  if (ids.length === 0) return "Você não tem fontes ligadas. Abra Fontes e ligue algumas.";
-  const { results, skipped } = await ingestIds(createAdminClient(), ids, { budgetMs: 40_000, cooldownMs: 10 * 60_000 });
+  const msg = await refreshUserSources(db, user.id);
   revalidatePath("/", "layout");
-  if (results.length === 0) return "Tudo já está atualizado (coletado há poucos minutos).";
-  const ok = results.filter((r) => r.ok).length;
-  const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
-  return `${ok} de ${results.length} fontes atualizadas, ${items} itens${skipped ? `. ${skipped} já estavam em dia` : ""}.`;
+  return msg;
 }
 
 export async function setTopic(_prev: string | null, form: FormData): Promise<string | null> {

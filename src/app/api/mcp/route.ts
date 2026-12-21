@@ -12,6 +12,8 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
 
 const tooMany = () => NextResponse.json({ error: "too_many_requests" }, { status: 429, headers: { "Retry-After": "60", ...CORS } });
 
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";

@@ -5,7 +5,7 @@ export interface ToolDef {
   title: string;
   description: string;
   inputSchema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
-  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint?: boolean };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
 }
 
 export interface Backend {

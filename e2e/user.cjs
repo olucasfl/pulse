@@ -264,6 +264,15 @@ const step = async (name, fn) => {
     r = await tool("set_source", { source: "fonte que nao existe", enabled: true });
     if (!r.err) throw new Error("fonte inexistente deveria falhar");
     await tool("set_source", { source: "Tecnoblog", enabled: true });
+    // Fonte nova por conversa: cria, coleta e liga; depois atualizar agora.
+    r = await tool("add_source", { source: `${FX}/feeds/pod.xml?via=mcp` });
+    if (r.err || !/fonte nova criada/.test(r.text)) throw new Error("add_source: " + r.text);
+    r = await tool("add_source", { source: `${FX}/feeds/pod.xml?via=mcp` });
+    if (r.err || !/já existia/.test(r.text)) throw new Error("add_source repetido deveria só religar: " + r.text);
+    r = await tool("refresh_now", {});
+    if (r.err || !/fontes atualizadas|em dia/.test(r.text)) throw new Error("refresh_now: " + r.text);
+    r = await tool("search_podcasts", { query: "flow" });
+    if (!r.err) throw new Error("search_podcasts deveria estar desligada no modo de teste");
   });
   await step("OAuth: registro, consentimento, PKCE, MCP, refresh, rejeições e revogação", async () => {
     const crypto = require("node:crypto");
