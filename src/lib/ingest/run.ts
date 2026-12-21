@@ -108,7 +108,7 @@ let lastBackfill = 0;
 
 /** Pega as notícias mais novas que ainda estão sem capa (de qualquer fonte) e tenta achar a imagem. Roda depois da resposta, com trava de tempo. */
 export async function backfillCovers(db: SupabaseClient, opts: { limit?: number; budgetMs?: number; minGapMs?: number } = {}): Promise<number> {
-  const { limit = 24, budgetMs = 25_000, minGapMs = 60_000 } = opts;
+  const { limit = 40, budgetMs = 45_000, minGapMs = 15_000 } = opts;
   if (Date.now() - lastBackfill < minGapMs) return 0;
   lastBackfill = Date.now();
   const { data } = await db
@@ -117,8 +117,11 @@ export async function backfillCovers(db: SupabaseClient, opts: { limit?: number;
     .is("image_url", null)
     .eq("sources.kind", "news")
     .order("published_at", { ascending: false })
-    .limit(limit);
-  const rows = (data ?? []) as unknown as { id: string; url: string; image_url: string | null }[];
+    .limit(limit * 4);
+  // Amostra aleatória entre as mais novas: as que nunca dão certo não podem travar a fila das outras.
+  const pool = (data ?? []) as unknown as { id: string; url: string; image_url: string | null }[];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const rows = pool.slice(0, limit);
   if (!rows.length) return 0;
   const filled = await fillCovers(rows, { max: limit, budgetMs, concurrency: 4 });
   for (const r of rows) if (r.image_url) await db.from("items").update({ image_url: r.image_url }).eq("id", r.id);
