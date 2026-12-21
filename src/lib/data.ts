@@ -5,6 +5,10 @@ import { loadTopics } from "./topics";
 import type { FeedEntry } from "./types";
 
 const WINDOW_DAYS = 10;
+/** Fontes de assuntos do momento (Google Em alta, Wikipédia, Bluesky, Mastodon). */
+const TRENDING_CATEGORY = "Em alta";
+const TRENDING_HOURS = 36;
+const TRENDING_TOTAL = 12;
 
 interface Row {
   id: string;
@@ -145,4 +149,38 @@ export async function getSources(db: SupabaseClient, userId: string): Promise<So
       custom: s.created_by != null,
       subscribed: mine.has(s.id as string),
     }));
+}
+
+/** Intercala listas (uma por fonte, cada uma já na ordem certa): 1º de cada fonte, depois o 2º de cada, até `total`. */
+export function interleave<T>(lists: T[][], total: number): T[] {
+  const out: T[] = [];
+  for (let i = 0; out.length < total && lists.some((l) => i < l.length); i++) {
+    for (const l of lists) if (i < l.length && out.length < total) out.push(l[i]);
+  }
+  return out;
+}
+
+/** "Em alta agora": o que está sendo comentado, para todo mundo. Sem filtro de nicho nem de idioma. */
+export async function getTrending(db: SupabaseClient, now = new Date()): Promise<FeedEntry[]> {
+  const { data: srcs } = await db.from("sources").select("id").eq("category", TRENDING_CATEGORY);
+  const ids = (srcs ?? []).map((s) => s.id as string);
+  if (ids.length === 0) return [];
+  const since = new Date(now.getTime() - TRENDING_HOURS * 3_600_000).toISOString();
+  const { data } = await db
+    .from("items")
+    .select(COLUMNS)
+    .in("source_id", ids)
+    .gte("published_at", since)
+    .order("published_at", { ascending: false })
+    .limit(150)
+    .overrideTypes<Row[], { merge: false }>();
+  const by = new Map<string, Row[]>();
+  for (const r of data ?? []) by.set(r.source_id, [...(by.get(r.source_id) ?? []), r]);
+  return interleave([...by.values()], TRENDING_TOTAL).map((r) => toEntry(r));
+}
+
+/** Ids das fontes "Em alta" (para atualizá-las ao abrir a Comunidade). */
+export async function trendingSourceIds(db: SupabaseClient): Promise<string[]> {
+  const { data } = await db.from("sources").select("id").eq("category", TRENDING_CATEGORY);
+  return (data ?? []).map((s) => s.id as string);
 }

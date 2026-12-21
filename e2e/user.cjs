@@ -152,6 +152,16 @@ const step = async (name, fn) => {
     if (!main.includes("Discussão 1")) throw new Error("falta o post de comunidade");
     if (/submitted by|\[comments\]/.test(main)) throw new Error("rodapé do Reddit apareceu");
   });
+  await step("comunidade abre com ou sem o bloco Em alta agora", async () => {
+    await page.goto(APP + "/comunidade");
+    await page.getByRole("heading", { name: "O que o pessoal está falando" }).waitFor();
+    const bloco = await page.getByRole("heading", { name: "Em alta agora" }).count();
+    if (bloco) {
+      const n = await page.locator('section[aria-labelledby="em-alta"] article').count();
+      if (n < 1) throw new Error("bloco Em alta agora sem itens");
+    }
+    await page.screenshot({ path: `${OUT}/03c-comunidade.png`, fullPage: false });
+  });
   await step("feed tem notícias, podcasts e vídeos", async () => {
     await page.goto(APP + "/feed");
     const body = await page.textContent("body");

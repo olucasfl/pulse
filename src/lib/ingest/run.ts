@@ -4,6 +4,7 @@ import { parseFeed } from "./rss";
 import type { ItemKind, ParsedFeed } from "./types";
 import { cleanCommunitySummary } from "./community";
 import { fillCovers } from "./og";
+import { fetchTrendFeed, isTrendUrl } from "./trends";
 
 export interface SourceRow {
   id: string;
@@ -12,6 +13,9 @@ export interface SourceRow {
 }
 
 const MAX_ITEMS_PER_SOURCE = 30;
+
+/** Categoria das fontes de assuntos do momento (Google Em alta, Wikipédia, Bluesky, Mastodon). */
+export const TRENDING_CATEGORY = "Em alta";
 
 export function toRows(source: SourceRow, feed: ParsedFeed) {
   return feed.items
@@ -46,7 +50,7 @@ async function addCovers(db: SupabaseClient, source: SourceRow, rows: ReturnType
 
 export async function ingestSource(db: SupabaseClient, source: SourceRow, timeoutMs?: number) {
   try {
-    const feed = parseFeed(await fetchText(source.feed_url, timeoutMs));
+    const feed = isTrendUrl(source.feed_url) ? await fetchTrendFeed(source.feed_url, timeoutMs) : parseFeed(await fetchText(source.feed_url, timeoutMs));
     const rows = toRows(source, feed);
     if (source.kind === "news" && rows.length) await addCovers(db, source, rows);
     if (rows.length) {
@@ -67,7 +71,9 @@ export async function ingestAll(db: SupabaseClient, concurrency = 5) {
   // O catálogo é grande: só coletamos as fontes que alguém realmente assina.
   const { data: subs, error: subsError } = await db.from("user_sources").select("source_id");
   if (subsError) throw new Error(subsError.message);
-  const ids = [...new Set((subs ?? []).map((s) => s.source_id as string))];
+  // As fontes "Em alta" alimentam o bloco da Comunidade para todo mundo: são coletadas mesmo sem assinante.
+  const { data: hot } = await db.from("sources").select("id").eq("category", TRENDING_CATEGORY);
+  const ids = [...new Set([...(subs ?? []).map((s) => s.source_id as string), ...(hot ?? []).map((s) => s.id as string)])];
   if (ids.length === 0) return [] as Awaited<ReturnType<typeof ingestSource>>[];
   const { data, error } = await db.from("sources").select("id, kind, feed_url").in("id", ids);
   if (error) throw new Error(error.message);
