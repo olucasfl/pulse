@@ -401,6 +401,22 @@ const step = async (name, fn) => {
     await popup.close();
     await page.evaluate(() => localStorage.removeItem("pulse:openorig"));
   });
+  await step("player de vídeo: teatro com coluna lateral, descrição e controles", async () => {
+    await page.goto(APP + "/feed?type=video");
+    await page.locator("button").filter({ hasText: /Vídeo 1/ }).first().click();
+    const full = page.locator(".stage-page");
+    await full.waitFor();
+    await full.getByRole("heading", { name: /Vídeo 1/ }).waitFor();
+    await full.getByRole("tab", { name: "Da fonte" }).waitFor();
+    await full.getByRole("button", { name: "Copiar link" }).waitFor();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${OUT}/06f-video.png` });
+    await axeCheck(page, "player de vídeo");
+    await page.keyboard.press("Escape");
+    await page.getByRole("region", { name: "Mini-player" }).waitFor();
+    await page.screenshot({ path: `${OUT}/06g-mini-video.png` });
+    await page.getByRole("region", { name: "Mini-player" }).getByRole("button", { name: "Fechar player" }).click();
+  });
   await step("conta: token MCP + chamada real ao /api/mcp", async () => {
     await page.goto(APP + "/account?aba=conectar");
     await page.screenshot({ path: `${OUT}/07-conta.png`, fullPage: true });
