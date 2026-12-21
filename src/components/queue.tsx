@@ -45,7 +45,7 @@ export function QueueProvider({ items: server, children }: { items: FeedEntry[];
   return <QueueCtx.Provider value={value}>{children}</QueueCtx.Provider>;
 }
 
-export function QueueButton({ id, className = "", size = 18 }: { id: string; className?: string; size?: number }) {
+export function QueueButton({ id, className = "", size = 18, label = false }: { id: string; className?: string; size?: number; label?: boolean }) {
   const { has, toggle } = useQueue();
   const on = has(id);
   return (
@@ -53,6 +53,7 @@ export function QueueButton({ id, className = "", size = 18 }: { id: string; cla
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {on ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>}
       </svg>
+      {label && <span>{on ? "Na fila" : "Ver depois"}</span>}
     </button>
   );
 }
