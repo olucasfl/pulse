@@ -9,8 +9,7 @@ import type { ItemKind } from "@/lib/ingest/types";
 
 const CHIP =
   "chip cursor-pointer select-none has-[:checked]:border-tx has-[:checked]:bg-tx has-[:checked]:font-semibold has-[:checked]:text-bg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ac";
-const CARD =
-  "flex cursor-pointer flex-col gap-1 rounded-xl border border-ln bg-sf p-4 has-[:checked]:border-tx has-[:checked]:bg-sf2 has-[:checked]:ring-1 has-[:checked]:ring-tx has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ac";
+const CARD = "wiz-card";
 
 type Step = "intro" | "about" | "interests" | "details" | "hobbies" | "formats" | "lang" | "volume" | "avoid" | "review";
 const ALL_STEPS: Step[] = ["intro", "about", "interests", "details", "hobbies", "formats", "lang", "volume", "avoid", "review"];
@@ -89,7 +88,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-2xl flex-col px-5 py-6 sm:py-10">
+    <div className="canvas"><div className="mx-auto flex min-h-screen max-w-2xl flex-col px-5 py-6 sm:py-10">
       <header className="flex items-center justify-between gap-3">
         <Logo className="text-lg" />
         {redo ? (
@@ -103,20 +102,25 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
         {cur !== "intro" && (
           <div>
             <p className="kicker mb-2">Passo <b>{step}</b> de {total}</p>
-            <div className="h-1 bg-ln" role="progressbar" aria-label="Progresso da pesquisa" aria-valuemin={0} aria-valuemax={total} aria-valuenow={step}>
-              <div className="h-1 bg-ac transition-[width]" style={{ width: `${(step / total) * 100}%` }} />
+            <div className="wiz-progress" role="progressbar" aria-label="Progresso da pesquisa" aria-valuemin={0} aria-valuemax={total} aria-valuenow={step}>
+              {Array.from({ length: total }, (_, n) => <i key={n} className={n < step ? "done" : ""} />)}
             </div>
           </div>
         )}
 
         {cur === "intro" ? (
-          <section className="grid gap-4">
+          <section key="intro" className="wiz-step grid gap-5">
             <h1 ref={heading} tabIndex={-1} className="text-4xl font-bold leading-tight outline-none sm:text-5xl">{name ? `Oi, ${name}.` : "Oi."} Vamos montar o seu Pulse.</h1>
             <p className="text-lg text-mu">São umas oito perguntas rápidas, em cerca de um minuto e meio. Com as respostas, o Pulse escolhe as fontes certas para você e já busca as primeiras notícias, vídeos e podcasts, para você não abrir o app vazio.</p>
+            <ul className="surface grid gap-0 divide-y divide-ln p-1 text-sm" aria-label="Como funciona">
+              {[["Você responde", "Assuntos, formatos e idioma."], ["O Pulse escolhe as fontes", "E já busca o primeiro conteúdo."], ["Seu briefing nasce", "Pronto para abrir hoje."]].map(([t, d], n) => (
+                <li key={t} className="grid grid-cols-[2rem_1fr] items-baseline gap-2 px-4 py-3"><span className="font-mono text-xs text-ac">0{n + 1}</span><span><b className="font-semibold">{t}</b> <span className="text-mu">{d}</span></span></li>
+              ))}
+            </ul>
             <p className="text-sm text-mu">Nada fica preso: depois você ajusta tudo em Fontes e em Conta.</p>
           </section>
         ) : (
-          <section aria-labelledby="pergunta" className="grid gap-5">
+          <section key={cur} aria-labelledby="pergunta" className="wiz-step grid gap-5">
             <div>
               <h1 id="pergunta" ref={heading} tabIndex={-1} className="text-3xl font-bold leading-tight outline-none sm:text-4xl">{title[cur][0]}</h1>
               <p className="mt-2 text-mu">{title[cur][1]}</p>
@@ -179,7 +183,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
             {cur === "volume" && <Radios name="volume" options={VOLUMES} value={a.volume} onChange={(v) => set("volume", v as Volume)} />}
             {cur === "avoid" && <Checks name="avoid" options={AVOID} value={a.avoid} onChange={(v) => set("avoid", v)} />}
             {cur === "review" && (
-              <dl className="grid gap-3 rounded-xl border border-ln bg-sf p-4 text-sm">
+              <dl className="surface grid px-5 py-2 text-sm">
                 {[
                   ["Sobre você", [a.age ? `${labels(AGE_BANDS, [a.age])} anos` : "", a.goals.length ? labels(GOALS, a.goals) : ""].filter(Boolean).join(" · ") || "não informado"],
                   ["Acompanhar", labels(INTERESTS, a.interests)],
@@ -190,7 +194,7 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
                   ["Quantidade", labels(VOLUMES, [a.volume])],
                   ["Esconder", labels(AVOID, a.avoid)],
                 ].map(([k, v]) => (
-                  <div key={k} className="grid gap-0.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <div key={k} className="wiz-sum">
                     <dt className="text-mu">{k}</dt>
                     <dd className="font-semibold">{v}</dd>
                   </div>
@@ -213,6 +217,6 @@ export function OnboardingWizard({ name, initial, redo }: { name: string | null;
           {!canNext && <span className="text-sm text-mu">Escolha pelo menos uma opção.</span>}
         </div>
       </main>
-    </div>
+    </div></div>
   );
 }
