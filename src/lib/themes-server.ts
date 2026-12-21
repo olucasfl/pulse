@@ -8,7 +8,9 @@ export async function loadThemes(db: SupabaseClient, userId: string): Promise<Th
   const [{ answers }, topics, { data: subs }] = await Promise.all([
     loadPrefs(db, userId),
     loadTopics(db, userId),
-    db.from("user_sources").select("sources(category)").eq("user_id", userId).overrideTypes<{ sources: { category: string | null } | null }[], { merge: false }>(),
+    db.from("user_sources").select("source_id").eq("user_id", userId),
   ]);
-  return buildThemes({ answers, topics, sourceCategories: (subs ?? []).flatMap((r) => (r.sources?.category ? [r.sources.category] : [])) });
+  const ids = (subs ?? []).map((r) => r.source_id as string);
+  const { data: cats } = ids.length ? await db.from("sources").select("category").in("id", ids) : { data: [] as { category: string | null }[] };
+  return buildThemes({ answers, topics, sourceCategories: (cats ?? []).flatMap((r) => (r.category ? [r.category as string] : [])) });
 }
