@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <PlayerProvider>
       <Nav name={name} />
-      <div className="px-4 pb-32 md:ml-60 md:px-8 md:pb-10"><ViewTransition>{children}</ViewTransition></div>
+      <div className="canvas px-4 pb-32 md:ml-[5.5rem] md:px-8 md:pb-10"><ViewTransition>{children}</ViewTransition></div>
     </PlayerProvider>
   );
 }

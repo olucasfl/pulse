@@ -25,7 +25,7 @@ export interface PackResult {
 export async function prepareOfflinePack(items: PackItem[], onProgress?: (done: number, total: number) => void): Promise<PackResult> {
   const pages = await caches.open(PAGES_CACHE);
   const audio = await caches.open(AUDIO_CACHE);
-  const urls = ["/", "/feed", "/library", "/tracks"];
+  const urls = ["/", "/feed", "/library"];
   const audioItems = items.filter((i) => i.mediaUrl);
   const total = urls.length + audioItems.length;
   let done = 0;

@@ -11,7 +11,8 @@ export function LogoMark({ className = "size-8", dot }: { className?: string; do
 }
 
 /** Símbolo + nome. O nome usa a fonte do app (Geist, peso 800), igual ao arquivo de marca. */
-export function Logo({ className = "", dot }: { className?: string; dot?: string }) {
+export function Logo({ className = "", dot, mark }: { className?: string; dot?: string; mark?: boolean }) {
+  if (mark) return <LogoMark className="size-8" dot={dot} />;
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <LogoMark className="h-[1.35em] w-[1.35em]" dot={dot} />

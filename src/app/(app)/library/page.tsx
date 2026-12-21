@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { OfflinePack } from "@/components/offline-pack";
 import { ItemCard } from "@/components/item-card";
 import { PageHeader } from "@/components/page-header";
@@ -27,9 +26,7 @@ export default async function LibraryPage() {
 
   return (
     <main className="mx-auto max-w-6xl">
-      <PageHeader kicker="Sua biblioteca" title="O que você guardou" sub="Seus salvos e o que você já abriu, num lugar só. Dá para deixar tudo pronto para ver sem internet.">
-        <Link href="/tracks" className="btn-ghost">Montar uma trilha de estudo</Link>
-      </PageHeader>
+      <PageHeader kicker="Sua biblioteca" title="O que você guardou" sub="Seus salvos e o que você já abriu, num lugar só. Dá para deixar tudo pronto para ver sem internet." />
       <OfflinePack items={saved} />
       {resume.length > 0 && <Section title="Continue de onde parou" items={resume} empty="" />}
       <Section title="Salvos" items={saved} empty="Nada guardado ainda. Toque no marcador de qualquer item para salvar e ver depois." />

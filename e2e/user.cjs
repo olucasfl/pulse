@@ -246,13 +246,6 @@ const step = async (name, fn) => {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${OUT}/06-player.png` });
   });
-  await step("trilhas: criar", async () => {
-    await page.goto(APP + "/tracks");
-    await page.getByPlaceholder(/Nome da trilha/).fill("Trilha de teste");
-    await page.getByRole("button", { name: "Criar", exact: true }).click();
-    await page.waitForTimeout(1200);
-    if (!(await page.textContent("body")).includes("Trilha de teste")) throw new Error("trilha não criada");
-  });
   await step("conta: token MCP + chamada real ao /api/mcp", async () => {
     await page.goto(APP + "/account");
     await page.screenshot({ path: `${OUT}/07-conta.png`, fullPage: true });
@@ -428,13 +421,11 @@ const step = async (name, fn) => {
     if (!/login/.test(p2.url())) throw new Error("entrou com senha errada");
     await c2.close();
   });
-  await step("isolamento: outro usuário não vê trilha nem salvos", async () => {
+  await step("isolamento: outro usuário não vê salvos", async () => {
     const c3 = await browser.newContext(); const p3 = await c3.newPage();
     await p3.goto(APP + "/signup");
     await p3.getByLabel("E-mail").fill(`o${Date.now()}@teste.dev`); await p3.getByLabel("Senha", { exact: true }).fill("outra-senha-123");
     await p3.getByRole("button", { name: "Criar conta" }).click(); await p3.waitForURL((u) => !/signup/.test(u.pathname));
-    await p3.goto(APP + "/tracks");
-    if ((await p3.textContent("body")).includes("Trilha de teste")) throw new Error("vazou trilha");
     await c3.close();
   });
   await step("visitante (guest)", async () => {
@@ -466,7 +457,7 @@ const step = async (name, fn) => {
   await step("mobile 390px sem overflow horizontal", async () => {
     const c5 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await ctx.storageState() });
     const p5 = await c5.newPage();
-    for (const r of ["/", "/feed", "/library", "/sources", "/tracks", "/account"]) {
+    for (const r of ["/", "/feed", "/library", "/sources", "/account"]) {
       await p5.goto(APP + r); await p5.waitForTimeout(600);
       const ov = await p5.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       await p5.screenshot({ path: `${OUT}/m${r.replace(/\//g, "_") || "_home"}.png` });

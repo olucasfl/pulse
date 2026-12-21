@@ -48,12 +48,12 @@ export async function signOut() {
   redirect("/login");
 }
 
-async function upsertInteraction(itemId: string, patch: Record<string, unknown>) {
+async function upsertInteraction(itemId: string, patch: Record<string, unknown>, revalidate = true) {
   const { db, user } = await requireUser();
   await db
     .from("interactions")
     .upsert({ user_id: user.id, item_id: itemId, updated_at: new Date().toISOString(), ...patch }, { onConflict: "user_id,item_id" });
-  revalidatePath("/", "layout");
+  if (revalidate) revalidatePath("/", "layout");
 }
 
 export async function setLike(itemId: string, value: -1 | 0 | 1) {
@@ -68,8 +68,9 @@ export async function markOpened(itemId: string) {
   await upsertInteraction(itemId, { opened_at: new Date().toISOString() });
 }
 
-export async function setProgress(itemId: string, pct: number) {
-  await upsertInteraction(itemId, { progress_pct: Math.max(0, Math.min(100, Math.round(pct))) });
+export async function setProgress(itemId: string, pct: number, final = false) {
+  // Salvamentos periódicos não recarregam as telas; só o último (ao pausar, sair ou fechar) atualiza "Continue de onde parou".
+  await upsertInteraction(itemId, { progress_pct: Math.max(0, Math.min(100, Math.round(pct))) }, final);
 }
 
 export async function addSource(_: string | null, fd: FormData): Promise<string | null> {
@@ -139,13 +140,13 @@ export async function createTrack(fd: FormData) {
   const { db, user } = await requireUser();
   const title = text(fd, "title").slice(0, 120);
   if (title) await db.from("tracks").insert({ user_id: user.id, title });
-  revalidatePath("/tracks");
+  revalidatePath("/library");
 }
 
 export async function deleteTrack(trackId: string) {
   const { db } = await requireUser();
   await db.from("tracks").delete().eq("id", trackId);
-  revalidatePath("/tracks");
+  revalidatePath("/library");
 }
 
 export async function addToTrack(trackId: string, fd: FormData) {
@@ -154,19 +155,19 @@ export async function addToTrack(trackId: string, fd: FormData) {
   if (!itemId) return;
   const { count } = await db.from("track_entries").select("id", { count: "exact", head: true }).eq("track_id", trackId);
   await db.from("track_entries").upsert({ track_id: trackId, item_id: itemId, position: count ?? 0 }, { onConflict: "track_id,item_id", ignoreDuplicates: true });
-  revalidatePath("/tracks");
+  revalidatePath("/library");
 }
 
 export async function setEntryDone(entryId: string, done: boolean) {
   const { db } = await requireUser();
   await db.from("track_entries").update({ done }).eq("id", entryId);
-  revalidatePath("/tracks");
+  revalidatePath("/library");
 }
 
 export async function removeEntry(entryId: string) {
   const { db } = await requireUser();
   await db.from("track_entries").delete().eq("id", entryId);
-  revalidatePath("/tracks");
+  revalidatePath("/library");
 }
 
 // ---------- Assistentes (MCP) ----------
