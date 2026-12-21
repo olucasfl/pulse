@@ -42,6 +42,7 @@ export const D = {
 
 export const btn = "grid size-11 shrink-0 place-items-center rounded-xl border border-ln text-mu transition-[background,color,transform] hover:bg-sf2 hover:text-tx active:scale-90";
 export const btnOn = "!border-ac2 bg-sf2 !text-ac2";
+export const pillOn = "!border-ac2 bg-sf2 !text-tx";
 export const pill = "inline-flex min-h-11 items-center gap-2 rounded-xl border border-ln px-3.5 text-sm font-semibold text-mu transition-[background,color,transform] hover:bg-sf2 hover:text-tx active:scale-95";
 
 export const coverOf = (i: FeedEntry): string | null => i.imageUrl ?? (i.embedId ? `https://i.ytimg.com/vi/${i.embedId}/hqdefault.jpg` : null);
@@ -143,10 +144,10 @@ export function CopyLink({ url, className = pill, label = true }: { url: string;
 export function ActionBar({ item, liked, saved, onLike, onSave, onOpenOriginal, extra }: { item: FeedEntry; liked: -1 | 0 | 1; saved: boolean; onLike: (v: -1 | 1) => void; onSave: () => void; onOpenOriginal?: () => void; extra?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Ações">
-      <button type="button" onClick={() => onLike(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${pill} ${liked === 1 ? btnOn : ""}`}><Ico d={D.up1} fill={liked === 1} size={18} /><span>Gostei</span></button>
-      <button type="button" onClick={() => onLike(-1)} aria-label="Não quero ver algo assim" aria-pressed={liked === -1} className={`${pill} ${liked === -1 ? btnOn : ""}`}><Ico d={D.down1} fill={liked === -1} size={18} /><span>Não curti</span></button>
-      <button type="button" onClick={onSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${pill} ${saved ? btnOn : ""}`}><Ico d={D.save} fill={saved} size={18} /><span>{saved ? "Salvo" : "Salvar"}</span></button>
-      <QueueButton id={item.id} label className={`${pill} aria-pressed:!border-ac2 aria-pressed:bg-sf2 aria-pressed:!text-ac2`} />
+      <button type="button" onClick={() => onLike(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${pill} ${liked === 1 ? pillOn : ""}`}><Ico d={D.up1} fill={liked === 1} size={18} /><span>Gostei</span></button>
+      <button type="button" onClick={() => onLike(-1)} aria-label="Não curti, não quero ver algo assim" aria-pressed={liked === -1} className={`${pill} ${liked === -1 ? pillOn : ""}`}><Ico d={D.down1} fill={liked === -1} size={18} /><span>Não curti</span></button>
+      <button type="button" onClick={onSave} aria-label={saved ? "Salvo. Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${pill} ${saved ? pillOn : ""}`}><Ico d={D.save} fill={saved} size={18} /><span>{saved ? "Salvo" : "Salvar"}</span></button>
+      <QueueButton id={item.id} label className={`${pill} aria-pressed:!border-ac2 aria-pressed:bg-sf2 aria-pressed:!text-tx`} />
       <CopyLink url={item.url} />
       {extra}
       <a href={item.url} target="_blank" rel="noopener noreferrer" onClick={onOpenOriginal} className={`${pill} ml-auto`}>{originLabel(item)} <Ico d={D.ext} size={16} /></a>
@@ -231,12 +232,11 @@ export function useRelated(id: string): { data: RelatedData | null; loading: boo
   return { data: mine ? state.data : null, loading: !mine, error: mine && state.error, retry: useCallback(() => setN((x) => x + 1), []) };
 }
 
-const kindWord = { video: "vídeo", podcast: "episódio", news: "matéria", community: "conversa" } as const;
 
 function Row({ item, active, onPick }: { item: FeedEntry; active?: boolean; onPick: (i: FeedEntry) => void }) {
   return (
     <li className="group relative flex gap-3 rounded-xl p-1.5 transition-colors hover:bg-sf2">
-      <button type="button" onClick={() => onPick(item)} aria-label={`Abrir ${kindWord[item.kind]}: ${item.title}`} className="flex min-w-0 flex-1 gap-3 text-left">
+      <button type="button" onClick={() => onPick(item)} className="flex min-w-0 flex-1 gap-3 text-left">
         <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-sf2 text-xs">
           <Art item={item} />
           {item.durationSec ? <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1 font-mono text-[10px] text-white">{fmtTime(item.durationSec)}</span> : null}
@@ -266,7 +266,7 @@ export function SidePanel({ item, queue, onPick, sameLabel, className = "" }: { 
     <aside aria-label="Mais para ver" className={className}>
       <div role="tablist" aria-label="Mais para ver" className="flex gap-1 rounded-xl bg-sf2 p-1">
         {tabs.map(([k, label]) => (
-          <button key={k} role="tab" id={`side-tab-${k}`} aria-selected={tab === k} aria-controls="side-panel" onClick={() => setTab(k)} className={`min-h-9 flex-1 rounded-lg px-2 text-[13px] font-semibold transition-colors ${tab === k ? "bg-bg text-tx shadow-sm" : "text-mu hover:text-tx"}`}>{label}</button>
+          <button key={k} role="tab" id={`side-tab-${k}`} aria-selected={tab === k} aria-controls="side-panel" onClick={() => setTab(k)} className={`min-h-9 flex-1 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold transition-colors ${tab === k ? "bg-bg text-tx shadow-sm" : "text-mu hover:text-tx"}`}>{label}</button>
         ))}
       </div>
       <div id="side-panel" role="tabpanel" aria-labelledby={`side-tab-${tab}`} className="mt-3">

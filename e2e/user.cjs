@@ -6,6 +6,13 @@ const FX = process.env.FX || "http://localhost:4010";
 const OUT = process.env.OUT || "/tmp/claude-0/s/198302490019/scratchpad/shots";
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];
+// axe nas telas novas (player, mini, leitura): zero violações.
+const axeCheck = async (page, label) => {
+  const src = fs.readFileSync(process.env.AXE || require.resolve("axe-core/axe.min.js"), "utf8");
+  await page.addScriptTag({ content: src });
+  const res = await page.evaluate(() => axe.run({ include: [[".stage-page, .mini-dock, [data-reader]"]] }));
+  if (res.violations.length) throw new Error(`axe (${label}): ` + res.violations.map((v) => `${v.id} ${v.nodes[0].target.join(" ")} ${v.nodes[0].html.slice(0, 120)}`).join("; "));
+};
 const step = async (name, fn) => {
   try { await fn(); results.push(["OK", name]); console.log("OK  ", name); }
   catch (e) { results.push(["FAIL", name, String(e.message).split("\n")[0]]); console.log("FAIL", name, "->", String(e.message).split("\n").slice(0, process.env.VERBOSE ? 6 : 1).join(" | ")); }
@@ -209,8 +216,10 @@ const step = async (name, fn) => {
     await page.goto(APP + "/feed");
     const link = page.locator("article a[target=_blank]").first();
     await link.waitFor();
-    const [popup] = await Promise.all([page.context().waitForEvent("page").catch(() => null), link.click()]);
-    if (popup) await popup.close();
+    await link.click();
+    // Notícia agora abre o modo leitura dentro do Pulse; o clique conta como abertura do mesmo jeito.
+    await page.locator("[role=dialog][data-reader]").waitFor();
+    await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     await page.goto(APP + "/account?aba=aprendeu");
     await page.getByRole("heading", { name: "O que o Pulse aprendeu" }).waitFor();
@@ -251,32 +260,146 @@ const step = async (name, fn) => {
     await page.goto(APP + "/library");
     await page.screenshot({ path: `${OUT}/05-biblioteca.png`, fullPage: true });
   });
-  await step("player: curtir/salvar/ver depois dentro, minimizar e navegar sem parar, voltar", async () => {
+  await step("player teatro: ações, descrição, abas laterais, atalhos e retomada", async () => {
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP }).catch(() => {});
     await page.goto(APP + "/feed");
     await page.locator("button").filter({ hasText: /Episódio/ }).first().click();
     const full = page.locator(".stage-page");
     await full.waitFor();
+    await full.getByRole("tab", { name: "A seguir" }).waitFor();
+    await full.getByRole("tab", { name: "Relacionados" }).waitFor();
+    await full.getByRole("tab", { name: "Do programa" }).waitFor();
+    await full.getByRole("region", { name: "Descrição" }).waitFor();
     await full.getByRole("button", { name: "Gostei" }).click();
+    if ((await full.getByRole("button", { name: "Gostei" }).getAttribute("aria-pressed")) !== "true") throw new Error("curtir não marcou o botão na hora");
     await full.getByRole("button", { name: "Salvar", exact: true }).click();
     await full.getByRole("button", { name: "Ver depois", exact: true }).click();
-    await page.waitForTimeout(800);
+    await full.getByRole("button", { name: "Tirar de Ver depois" }).click();
+    await full.getByRole("button", { name: "Copiar link" }).click();
+    await page.waitForTimeout(300);
+    await full.getByRole("tab", { name: "Do programa" }).click();
+    await page.waitForFunction(() => document.querySelectorAll("#side-panel li").length > 0, null, { timeout: 8000 });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/06-player-podcast.png` });
+    // controles próprios: espaço pausa/retoma, J/L andam, M muda
+    const st = () => page.evaluate(() => { const a = document.querySelector("audio"); return { paused: a.paused, t: a.currentTime, m: a.muted }; });
+    await page.waitForFunction(() => { const a = document.querySelector("audio"); return a && !a.paused; }, null, { timeout: 6000 }).catch(() => {});
+    await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await page.keyboard.press("k");
+    await page.waitForTimeout(300);
+    const s1 = await st();
+    await page.keyboard.press("k");
+    await page.waitForTimeout(300);
+    const s2 = await st();
+    if (s1.paused === s2.paused) throw new Error("o atalho K não alternou play/pause");
+    await page.keyboard.press("m");
+    if (!(await st()).m) throw new Error("o atalho M não silenciou");
+    await page.keyboard.press("m");
+    await full.getByRole("button", { name: "Pausar" }).or(full.getByRole("button", { name: "Tocar" })).first().waitFor();
+    const bar = full.getByRole("slider", { name: "Posição do episódio" });
+    await bar.fill("3");
+    await bar.blur();
+    await page.waitForTimeout(300);
+    if ((await st()).t < 2.5) throw new Error("arrastar a barra não andou o áudio: " + (await st()).t);
+    const ms = await page.evaluate(() => ({ t: navigator.mediaSession.metadata && navigator.mediaSession.metadata.title, s: navigator.mediaSession.playbackState }));
+    if (!/Episódio/.test(ms.t || "")) throw new Error("Media Session sem metadata: " + JSON.stringify(ms));
     await page.screenshot({ path: `${OUT}/06-player.png` });
+    await axeCheck(page, "player expandido");
+  });
+  await step("mini-player: capa, controles, tamanhos, arrastar/encaixar e lembrar", async () => {
+    const full = page.locator(".stage-page");
     await full.getByRole("button", { name: "Minimizar player" }).click();
-    await page.getByRole("button", { name: "Abrir player em tela cheia" }).waitFor();
+    const mini = page.getByRole("region", { name: "Mini-player" });
+    await mini.waitFor();
+    for (const n of ["Pausar", "Tocar"]) { /* um dos dois existe */ void n; }
+    await mini.getByRole("button", { name: /^(Pausar|Tocar)$/ }).first().waitFor();
+    if (!(await mini.locator("img, span[aria-hidden]").count())) throw new Error("mini sem capa nem plano B");
+    // pausa pelo mini (o áudio de teste tem 6 s: pausado, não chega ao fim e não sai da fila)
+    const paused0 = () => page.evaluate(() => document.querySelector("audio").paused);
+    if (!(await paused0())) { await mini.getByRole("button", { name: "Pausar" }).first().click(); await page.waitForTimeout(300); if (!(await paused0())) throw new Error("pausar pelo mini não pausou"); }
+    await page.evaluate(() => { document.querySelector("audio").currentTime = 1; });
+    await mini.getByRole("button", { name: "Mais controles" }).first().click();
+    await mini.getByRole("button", { name: "Ver depois", exact: true }).click();
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${OUT}/06c-mini.png` });
+    await axeCheck(page, "mini-player");
+    const handle = mini.getByRole("button", { name: /^Mover mini-player/ });
+    const box = await handle.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(120, 140, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    const a = await mini.getAttribute("data-a");
+    if (a !== "tl") throw new Error("soltar no canto de cima à esquerda não encaixou: " + a);
+    const saved = await page.evaluate(() => localStorage.getItem("pulse:mini"));
+    if (!/"tl"/.test(saved || "")) throw new Error("posição não foi lembrada: " + saved);
+    await handle.focus();
+    await page.keyboard.press("ArrowRight");
+    if ((await mini.getAttribute("data-a")) !== "tr") throw new Error("seta direita não trocou de encaixe");
+    const r = await mini.boundingBox();
+    const vp = page.viewportSize();
+    if (r.x < 0 || r.y < 0 || r.x + r.width > vp.width + 1 || r.y + r.height > vp.height + 1) throw new Error("mini saiu da tela: " + JSON.stringify(r));
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowLeft");
+    if (!DEVICE) {
+      const w0 = (await mini.boundingBox()).width;
+      await mini.getByRole("button", { name: /^Tamanho do mini-player/ }).click();
+      await page.waitForTimeout(200);
+      if ((await mini.boundingBox()).width <= w0) throw new Error("trocar tamanho não alargou o mini");
+    }
     const before = await page.locator("audio").count();
     await page.getByRole("link", { name: /Biblioteca/ }).first().click();
     await page.waitForURL(/library/);
     if ((await page.locator("audio").count()) !== before || before !== 1) throw new Error("o player não ficou montado ao navegar");
-    await page.getByRole("button", { name: "Abrir player em tela cheia" }).waitFor();
     await page.getByRole("tab", { name: /^Ver depois/ }).click();
     await page.getByRole("list", { name: "Fila Ver depois" }).waitFor();
     await page.screenshot({ path: `${OUT}/06b-ver-depois.png` });
     if (!/Episódio/.test(await page.textContent("#painel-lib"))) throw new Error("item não entrou na fila Ver depois");
+    // pausa/retoma pelo mini
+    const miniNav = page.getByRole("region", { name: "Mini-player" });
+    const paused = () => page.evaluate(() => document.querySelector("audio").paused);
+    const was = await paused();
+    await miniNav.getByRole("button", { name: /^(Pausar|Tocar)$/ }).first().click();
+    await page.waitForTimeout(300);
+    if ((await paused()) === was) throw new Error("play/pause do mini não funcionou");
     await page.getByRole("button", { name: /^Tirar .* da fila/ }).first().click();
     await page.waitForTimeout(1200);
     await page.reload();
     await page.getByRole("tab", { name: /^Ver depois/ }).click();
     if (/Fila Ver depois/.test(await page.locator("#painel-lib").innerHTML())) throw new Error("remover da fila não persistiu");
+  });
+  await step("modo leitura: notícia, texto completo, ações, original e conversa", async () => {
+    await page.goto(APP + "/feed?type=news");
+    await page.locator("article a[target=_blank]").first().click();
+    const dlg = page.getByRole("dialog", { name: "Leitura" });
+    await dlg.waitFor();
+    await dlg.getByText(/Parágrafo 3 da matéria/).waitFor();
+    if (/Todos os direitos reservados/.test(await dlg.textContent())) throw new Error("rodapé do site entrou no texto");
+    await dlg.getByRole("button", { name: "Aumentar a letra" }).click().catch(() => {});
+    await dlg.getByRole("tab", { name: "Mais da fonte" }).waitFor();
+    await dlg.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.screenshot({ path: `${OUT}/06d-leitura.png` });
+    await axeCheck(page, "leitura");
+    await page.keyboard.press("Escape");
+    await dlg.waitFor({ state: "detached" });
+    await page.goto(APP + "/comunidade");
+    await page.locator('aside[aria-labelledby="top10"] a[target=_blank]').first().click();
+    const conv = page.getByRole("dialog", { name: "Conversa" });
+    await conv.waitFor();
+    await conv.getByRole("link", { name: /Abrir a conversa/ }).first().waitFor();
+    await page.screenshot({ path: `${OUT}/06e-conversa.png` });
+    await page.keyboard.press("Escape");
+    await conv.waitFor({ state: "detached" });
+    // "Sempre abrir o original" manda direto para o site
+    await page.goto(APP + "/feed?type=news");
+    await page.locator("article a[target=_blank]").first().click();
+    await page.getByRole("dialog", { name: "Leitura" }).getByLabel("Sempre abrir o original").check();
+    await page.keyboard.press("Escape");
+    const [popup] = await Promise.all([page.context().waitForEvent("page", { timeout: 4000 }).catch(() => null), page.locator("article a[target=_blank]").first().click()]);
+    if (!popup) throw new Error("com 'sempre abrir o original' o clique não abriu o site");
+    await popup.close();
+    await page.evaluate(() => localStorage.removeItem("pulse:openorig"));
   });
   await step("conta: token MCP + chamada real ao /api/mcp", async () => {
     await page.goto(APP + "/account?aba=conectar");
