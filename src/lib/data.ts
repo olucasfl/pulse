@@ -253,7 +253,8 @@ export async function getCommunity(
   });
 
   const topRows = topCommented(
-    scored.filter(ok).map((r) => ({ r, id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })),
+    // YouTube mede visualização/comentário de vídeos, que não se compara com buscas ou posts: fica fora do Top 10 (aparece na lista).
+    scored.filter((r) => ok(r) && !/youtube/i.test(r.sources?.title ?? "")).map((r) => ({ r, id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })),
     heat,
   ).map((x) => x.r);
   const topIds = new Set(topRows.map((r) => r.id));

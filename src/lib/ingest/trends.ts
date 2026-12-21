@@ -118,7 +118,16 @@ const count = (v: unknown): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-/** YouTube Data API v3, videos.list?chart=mostPopular. Comentários desativados (campo ausente): vale a visualização. */
+/** Títulos em escrita que não é latina (japonês, coreano, russo, árabe...) não são para o público daqui. */
+const NON_LATIN = /[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0EFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+const YT_MIN_VIEWS = 1_000_000;
+const YT_MUSIC = "10";
+
+/**
+ * YouTube Data API v3, videos.list?chart=mostPopular. Comentários desativados (campo ausente): vale a visualização.
+ * O gráfico "em alta" do Brasil traz música e conteúdo do mundo todo, então filtramos: sem música, só português (ou idioma
+ * não informado com título em escrita latina) e só o que tem audiência grande (1 milhão de visualizações ou mais).
+ */
 export function parseYoutubeMostPopular(json: unknown, now = new Date()): FeedItem[] {
   const out: FeedItem[] = [];
   for (const v of asArr((json as { items?: unknown } | null)?.items)) {
@@ -129,6 +138,11 @@ export function parseYoutubeMostPopular(json: unknown, now = new Date()): FeedIt
     const st = (v.statistics ?? {}) as Record<string, unknown>;
     const comments = count(st.commentCount);
     const views = count(st.viewCount);
+    const audio = (str(sn.defaultAudioLanguage) ?? str(sn.defaultLanguage) ?? "").toLowerCase();
+    if (str(sn.categoryId) === YT_MUSIC) continue;
+    if (audio && !audio.startsWith("pt")) continue;
+    if (NON_LATIN.test(title)) continue;
+    if ((views ?? 0) < YT_MIN_VIEWS) continue;
     const channel = str(sn.channelTitle);
     const label = youtubeLabel(comments, views);
     out.push({
@@ -177,7 +191,7 @@ export async function fetchTrendFeed(feedUrl: string, timeoutMs = 10_000): Promi
     // A chave fica só no servidor (variável de ambiente). Sem ela a fonte apenas mostra o erro em Fontes.
     const key = process.env.YOUTUBE_API_KEY;
     if (!key) throw new Error("YOUTUBE_API_KEY não configurada");
-    const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=BR&maxResults=15&key=${encodeURIComponent(key)}`;
+    const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=BR&maxResults=50&key=${encodeURIComponent(key)}`;
     const json = await getJson(url, timeoutMs);
     return { title: "YouTube em alta no Brasil", siteUrl: "https://www.youtube.com/feed/trending", kind: "community", items: parseYoutubeMostPopular(json, now) };
   }

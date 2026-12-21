@@ -96,25 +96,38 @@ import { parseYoutubeMostPopular } from "../ingest/trends";
 describe("YouTube em alta", () => {
   const PAYLOAD = {
     items: [
-      { id: "aaa", snippet: { title: "Vídeo 1", channelTitle: "Canal A" }, statistics: { viewCount: "2500000", commentCount: "12345" } },
-      { id: "bbb", snippet: { title: "Sem comentários", channelTitle: "Canal B" }, statistics: { viewCount: "980000" } },
+      { id: "aaa", snippet: { title: "Vídeo 1", channelTitle: "Canal A", defaultAudioLanguage: "pt-BR", categoryId: "24" }, statistics: { viewCount: "2500000", commentCount: "12345" } },
+      { id: "bbb", snippet: { title: "Sem comentários", channelTitle: "Canal B" }, statistics: { viewCount: "1980000" } },
       { id: "ccc", snippet: { title: "Sem estatísticas" } },
       { snippet: { title: "Sem id" }, statistics: { viewCount: "1" } },
       { id: "ddd", snippet: {}, statistics: {} },
     ],
   };
   const now = new Date("2026-12-21T12:00:00Z");
-  it("score é comentário; sem comentário usa visualização; ignora o que não tem id ou título", () => {
+  it("score é comentário; sem comentário usa visualização; ignora o que não tem id, título ou audiência grande", () => {
     const items = parseYoutubeMostPopular(PAYLOAD, now);
-    expect(items.map((i) => i.guid)).toEqual(["ytbr:aaa", "ytbr:bbb", "ytbr:ccc"]);
+    expect(items.map((i) => i.guid)).toEqual(["ytbr:aaa", "ytbr:bbb"]);
     expect(items[0].score).toBe(12345);
     expect(items[0].url).toBe("https://www.youtube.com/watch?v=aaa");
     expect(items[0].summary).toBe("Canal A · 12 mil comentários · 2,5 mi visualizações");
-    expect(items[1].score).toBe(980000);
-    expect(items[1].summary).toBe("Canal B · 980 mil visualizações");
-    expect(items[2].score).toBeNull();
-    expect(items[2].summary).toBeNull();
+    expect(items[1].score).toBe(1980000);
+    expect(items[1].summary).toBe("Canal B · 2 mi visualizações");
     expect(items[0].publishedAt > items[1].publishedAt).toBe(true);
+  });
+  it("filtra música, idioma diferente de português, escrita não latina e pouca audiência", () => {
+    const big = { viewCount: "5000000", commentCount: "9000" };
+    const items = parseYoutubeMostPopular({
+      items: [
+        { id: "m", snippet: { title: "Clipe", categoryId: "10" }, statistics: big },
+        { id: "en", snippet: { title: "English video", defaultAudioLanguage: "en" }, statistics: big },
+        { id: "ja", snippet: { title: "『チェンソーマン』ティザー" }, statistics: big },
+        { id: "ko", snippet: { title: "댕" }, statistics: big },
+        { id: "low", snippet: { title: "Pouca audiência" }, statistics: { viewCount: "474000", commentCount: "12000" } },
+        { id: "ok", snippet: { title: "Vídeo bom", defaultAudioLanguage: "pt" }, statistics: big },
+        { id: "semidioma", snippet: { title: "Sem idioma informado" }, statistics: big },
+      ],
+    }, now);
+    expect(items.map((i) => i.guid)).toEqual(["ytbr:ok", "ytbr:semidioma"]);
   });
   it("payload vazio ou inválido não quebra", () => {
     expect(parseYoutubeMostPopular(null)).toEqual([]);
