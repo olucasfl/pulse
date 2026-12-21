@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { affinityFromStates, pickBriefing, rank, type ItemState } from "./rank";
+import { briefingMix, validateAnswers, type Answers } from "./onboarding";
 import { loadTopics } from "./topics";
 import type { FeedEntry } from "./types";
 
@@ -80,9 +81,16 @@ export async function getRankedFeed(db: SupabaseClient, userId: string): Promise
   return ranked.map((r) => toEntry(r, states.get(r.id)));
 }
 
+/** Respostas da pesquisa de preferências (null se a pessoa ainda não fez). */
+export async function loadPrefs(db: SupabaseClient, userId: string): Promise<{ answers: Answers | null; onboarded: boolean | null }> {
+  const { data, error } = await db.from("profiles").select("prefs, onboarded_at").eq("id", userId).maybeSingle();
+  if (error) return { answers: null, onboarded: null }; // migração 0007 ainda não rodou: não trava o app
+  return { answers: data?.prefs ? validateAnswers(data.prefs) : null, onboarded: Boolean(data?.onboarded_at) };
+}
+
 export async function getBriefing(db: SupabaseClient, userId: string) {
-  const feed = await getRankedFeed(db, userId);
-  return { briefing: pickBriefing(feed), feed };
+  const [feed, { answers }] = await Promise.all([getRankedFeed(db, userId), loadPrefs(db, userId)]);
+  return { briefing: pickBriefing(feed, briefingMix(answers)), feed };
 }
 
 export async function getLibrary(db: SupabaseClient, userId: string): Promise<{ saved: FeedEntry[]; history: FeedEntry[] }> {

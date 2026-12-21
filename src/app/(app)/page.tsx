@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Billboard } from "@/components/billboard";
 import { ItemCard } from "@/components/item-card";
 import { RefreshButton } from "@/components/refresh-button";
 import { RowSection } from "@/components/row-section";
-import { getBriefing } from "@/lib/data";
-import { isLocalMode } from "@/lib/local/mode";
+import { getBriefing, loadPrefs } from "@/lib/data";
+import { firstName } from "@/lib/name";
 import { createClient } from "@/lib/supabase/server";
 
 function greeting() {
@@ -12,26 +13,28 @@ function greeting() {
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
 
-const W = "w-[17rem] md:w-[19rem]";
+const W = "w-[17rem] md:w-[20rem]";
 
-export default async function HomePage() {
+// A busca automática do primeiro acesso (quando o Início abre sem itens) roda dentro desta página.
+export const maxDuration = 60;
+
+export default async function HomePage({ searchParams }: PageProps<"/">) {
   const db = await createClient();
   const { data } = await db.auth.getUser();
+  // Primeira vez: a pesquisa de preferências vem antes de qualquer coisa. (onboarded === null: banco sem a migração 0007.)
+  if ((await loadPrefs(db, data.user!.id)).onboarded === false) redirect("/welcome");
   const { briefing, feed } = await getBriefing(db, data.user!.id);
+  const name = firstName(data.user!);
+  const hello = name ? `${greeting()}, ${name}.` : `${greeting()}.`;
+  const fresh = (await searchParams).novo === "1";
 
   if (feed.length === 0) {
     return (
-      <main className="mx-auto grid max-w-xl justify-items-center gap-4 pt-20 text-center">
-        <h1 className="text-5xl font-bold">{greeting()}</h1>
-        {isLocalMode() ? (
-          <>
-            <p className="text-mu">Buscando o seu primeiro conteúdo nas fontes padrão. Leva alguns segundos.</p>
-            <RefreshButton auto className="btn-primary" />
-          </>
-        ) : (
-          <p className="text-mu">Ainda não há nada para mostrar. A coleta roda uma vez por dia. Você também pode adicionar uma fonte agora: ela é coletada na hora.</p>
-        )}
-        <Link href="/sources" className="btn-ghost mt-2">Adicionar fontes</Link>
+      <main className="mx-auto grid max-w-xl justify-items-center gap-5 pt-24 text-center md:pt-32">
+        <h1 className="rise text-5xl font-bold tracking-tight md:text-6xl">{hello}</h1>
+        <p className="rise text-lg text-mu" style={{ "--d": 1 } as React.CSSProperties}>Estou buscando o seu primeiro conteúdo nas fontes que você escolheu. Leva só alguns segundos.</p>
+        <div className="rise" style={{ "--d": 2 } as React.CSSProperties}><RefreshButton auto className="btn-primary" /></div>
+        <Link href="/sources" className="rise link-arrow text-sm font-semibold" style={{ "--d": 3 } as React.CSSProperties}>Ajustar minhas fontes</Link>
       </main>
     );
   }
@@ -43,21 +46,36 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-7xl">
-      {hero && <Billboard item={hero} greeting={greeting()} count={briefing.length} />}
+      {fresh && (
+        <p role="status" className="rise mt-4 rounded-2xl border border-ln bg-sf px-5 py-3 text-sm text-mu">
+          <b className="text-tx">Seu Pulse está pronto{name ? `, ${name}` : ""}.</b> Escolhi as fontes pelas suas respostas. Se algo não combinar, ajuste em <Link href="/sources" className="underline underline-offset-4">Fontes</Link> ou em <Link href="/account" className="underline underline-offset-4">Conta</Link>.
+        </p>
+      )}
+      {hero && <Billboard item={hero} greeting={hello.replace(/\.$/, "")} count={briefing.length} />}
       {restBriefing.length > 0 && (
-        <RowSection title="Seu briefing de hoje">
-          {restBriefing.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
+        <RowSection title="Seu briefing de hoje" sub="O que mais combina com você agora, em ordem.">
+          {restBriefing.map((i, n) => (
+            <div key={i.id} className="flex items-end gap-2">
+              <span aria-hidden className="num -mr-3 select-none">{n + 2}</span>
+              <ItemCard item={i} className={W} />
+            </div>
+          ))}
         </RowSection>
       )}
       {resume.length > 0 && (
-        <RowSection title="Continuar" href="/library">
+        <RowSection title="Continue de onde parou" sub="Você parou no meio destes." href="/library">
           {resume.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
         </RowSection>
       )}
-      {([["community", "O que estão falando"], ["video", "Vídeos para hoje"], ["podcast", "Podcasts"], ["news", "Notícias"]] as const).map(([kind, title]) => {
+      {([
+        ["community", "O que estão falando", "Conversas em alta nas comunidades que você segue."],
+        ["video", "Para assistir agora", "Vídeos novos dos canais que você acompanha."],
+        ["podcast", "Para ouvir", "Episódios para o trânsito, a academia ou a louça."],
+        ["news", "Para ler com calma", "Notícias das fontes que você escolheu."],
+      ] as const).map(([kind, title, sub]) => {
         const items = by(kind);
         return items.length ? (
-          <RowSection key={kind} title={title} href={`/feed?type=${kind}`}>
+          <RowSection key={kind} title={title} sub={sub} href={`/feed?type=${kind}`}>
             {items.map((i) => <ItemCard key={i.id} item={i} className={W} />)}
           </RowSection>
         ) : null;

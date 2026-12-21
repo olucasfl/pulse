@@ -86,6 +86,7 @@ class Builder implements PromiseLike<Result> {
   delete() { this.op = "delete"; return this; }
 
   eq(col: string, v: unknown) { this.conds.push({ sql: (p) => `t.${q(col)} = ${p(v)}` }); return this; }
+  is(col: string, v: null | boolean) { this.conds.push({ sql: () => `t.${q(col)} is ${v === null ? "null" : v ? "true" : "false"}` }); return this; }
   in(col: string, vals: unknown[]) { this.conds.push({ sql: (p) => `t.${q(col)} = any(${p(vals)})` }); return this; }
   gte(col: string, v: unknown) { this.conds.push({ sql: (p) => `t.${q(col)} >= ${p(v)}` }); return this; }
   not(col: string, op: string, v: unknown) {
@@ -304,6 +305,7 @@ class LazyBuilder implements PromiseLike<Result> {
   delete(...a: unknown[]) { return this.rec("delete", a); }
   eq(...a: unknown[]) { return this.rec("eq", a); }
   in(...a: unknown[]) { return this.rec("in", a); }
+  is(...a: unknown[]) { return this.rec("is", a); }
   gte(...a: unknown[]) { return this.rec("gte", a); }
   not(...a: unknown[]) { return this.rec("not", a); }
   or(...a: unknown[]) { return this.rec("or", a); }

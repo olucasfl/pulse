@@ -4,17 +4,35 @@ import { revokeOAuthApp } from "@/lib/oauth-actions";
 import { createClient } from "@/lib/supabase/server";
 import { TopicForm } from "@/components/topic-form";
 import { loadTopics, WEIGHT_LABEL } from "@/lib/topics";
+import { loadPrefs } from "@/lib/data";
+import { INTERESTS, VOLUMES, LANGS } from "@/lib/onboarding";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { PageHeader } from "@/components/page-header";
+import { firstName } from "@/lib/name";
 import { TokenForm } from "@/components/token-form";
 import { UpgradeForm } from "@/components/upgrade-form";
 
-const card = "rounded-xl border border-ln bg-sf p-4";
-const pill = "min-h-11 rounded-lg border border-ln px-4 font-semibold hover:bg-sf2";
+const pill = "btn-ghost";
+const row = "flex items-center gap-3 rounded-2xl border border-ln bg-sf p-4";
+const quiet = "min-h-11 flex-none rounded-full px-4 text-sm text-mu hover:bg-sf2 hover:text-tx";
+
+function Section({ id, title, sub, children }: { id: string; title: string; sub?: string; children: ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-t`} className="scroll-mt-8">
+      <h2 id={`${id}-t`} className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h2>
+      {sub && <p className="mt-2 max-w-xl text-mu">{sub}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
 
 export default async function AccountPage() {
   const db = await createClient();
   const { data: auth } = await db.auth.getUser();
   const user = auth.user!;
-  const [topics, { data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
+  const [prefs, topics, { data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
+    loadPrefs(db, user.id),
     loadTopics(db, user.id),
     db.from("telegram_links").select("link_code, chat_id, daily").eq("user_id", user.id).maybeSingle(),
     db.from("api_tokens").select("id, name, scope, created_at, last_used_at").order("created_at", { ascending: false }),
@@ -23,105 +41,122 @@ export default async function AccountPage() {
   ]);
   const clientName = new Map((clients ?? []).map((c) => [c.client_id as string, c.client_name as string]));
 
+  const name = firstName(user);
   const h = await headers();
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
   const linked = link?.chat_id != null;
+  const SECTIONS = [["interesses", "Interesses"], ["telegram", "Telegram"], ["mcp", "Assistentes"], ["apps", "Apps conectados"]] as const;
 
   return (
-    <main className="mx-auto grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
-      <h1 className="pt-6 text-3xl font-bold tracking-tight">Conta</h1>
+    <main className="mx-auto max-w-5xl">
+      <PageHeader kicker="Sua conta" title={name ? `Olá, ${name}.` : "Olá."} sub={user.is_anonymous ? "Você está entrando sem conta. Crie uma para não perder o que salvou." : user.email} />
 
-      <section className={card}>
-        <h2 className="font-semibold">{user.is_anonymous ? "Você está sem conta" : user.email}</h2>
-        {user.is_anonymous ? (
-          <>
-            <p className="mb-3 mt-1 text-sm text-mu">Seus salvos e avaliações ficam só neste aparelho. Crie uma conta para não perdê-los e usar em outro lugar.</p>
-            <UpgradeForm />
-          </>
-        ) : (
-          <form action={signOut} className="mt-3"><button className={pill}>Sair</button></form>
-        )}
-      </section>
+      <div className="rise mt-6 flex flex-wrap items-center gap-4 rounded-3xl bg-sf2 p-5" style={{ "--d": 3 } as React.CSSProperties}>
+        <span aria-hidden className="grid size-14 flex-none place-items-center rounded-full bg-ac text-2xl font-bold text-white">{(name ?? "P").charAt(0)}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-semibold">{user.is_anonymous ? "Visitante" : user.email}</p>
+          <p className="text-sm text-mu">{user.is_anonymous ? "Seus salvos ficam só neste aparelho." : "Seus salvos e gostos acompanham você em qualquer aparelho."}</p>
+        </div>
+        {!user.is_anonymous && <form action={signOut}><button className={pill}>Sair</button></form>}
+        {user.is_anonymous && <div className="w-full"><UpgradeForm /></div>}
+      </div>
 
-      <section className={card} aria-labelledby="assuntos">
-        <h2 id="assuntos" className="font-semibold">Assuntos</h2>
-        <p className="mb-3 mt-1 text-sm text-mu">Diga o que você quer ver mais ou menos. O Pulse procura o assunto no título, no resumo e na fonte. &quot;Nunca mostrar&quot; esconde o item de vez. Um assistente conectado por MCP também pode mexer aqui.</p>
-        <TopicForm />
-        {topics.length > 0 && (
-          <ul className="mt-3 divide-y divide-ln">
-            {topics.map((t) => (
-              <li key={t.topic} className="flex items-center gap-3 py-2">
-                <p className="min-w-0 flex-1 truncate font-semibold">{t.topic}</p>
-                <span className="shrink-0 text-xs text-mu">{WEIGHT_LABEL[t.weight]}</span>
-                <form action={removeTopic.bind(null, t.topic)}><button aria-label={`Remover o assunto ${t.topic}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Remover</button></form>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="mt-14 grid gap-10 md:grid-cols-[12rem_minmax(0,1fr)]">
+        <nav aria-label="Seções da conta" className="flex gap-1 overflow-x-auto md:sticky md:top-8 md:flex-col md:self-start">
+          {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="chip md:rounded-xl md:border-0">{label}</a>)}
+        </nav>
 
-      <section className={card}>
-        <h2 className="font-semibold">Telegram</h2>
-        <p className="mb-3 mt-1 text-sm text-mu">Receba o briefing todo dia no Telegram e avalie ou salve direto na conversa.</p>
-        {!bot ? (
-          <p className="text-sm text-mu">Indisponível: o bot do Telegram não está configurado neste servidor.</p>
-        ) : linked ? (
-          <div className="flex flex-wrap gap-2">
-            <form action={setTelegramDaily.bind(null, !link!.daily)}><button className={pill}>{link!.daily ? "Pausar envio diário" : "Retomar envio diário"}</button></form>
-            <form action={unlinkTelegram}><button className={pill}>Desconectar</button></form>
-          </div>
-        ) : link?.link_code ? (
-          <a href={`https://t.me/${bot}?start=${link.link_code}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-tx px-5 font-semibold text-bg">Abrir no Telegram e confirmar</a>
-        ) : (
-          <form action={startTelegramLink}><button className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg">Conectar Telegram</button></form>
-        )}
-      </section>
+        <div className="grid min-w-0 gap-16">
+          <section id="interesses" aria-labelledby="perfil" className="scroll-mt-8">
+            <h2 id="perfil" className="text-2xl font-bold tracking-tight md:text-3xl">Seu perfil de interesses</h2>
+            <p className="mt-2 max-w-xl text-mu">
+              {prefs.answers
+                ? <>{prefs.answers.interests.map((k) => INTERESTS.find((i) => i.key === k)?.label).filter(Boolean).join(", ") || "Sem áreas escolhidas"} · {LANGS.find((l) => l.key === prefs.answers!.lang)?.label.toLowerCase()} · {VOLUMES.find((v) => v.key === prefs.answers!.volume)?.label.toLowerCase()}</>
+                : "Você ainda não respondeu a pesquisa de preferências. Leva um minuto e deixa o Pulse bem mais a sua cara."}
+            </p>
+            <div className="mt-4">
+              <Link href="/welcome?refazer=1" className={`${pill}`}>{prefs.answers ? "Refazer a pesquisa" : "Fazer a pesquisa"}</Link>
+              <p className="mt-2 max-w-xl text-xs text-mu">Refazer troca a sua seleção de fontes e os seus assuntos pelos novos. As fontes que você adicionou à mão ficam.</p>
+            </div>
 
-      <section className={card}>
-        <h2 className="font-semibold">Assistentes de IA (MCP)</h2>
-        <p className="mb-3 mt-1 text-sm text-mu">
-          Opcional. O Pulse já funciona sozinho. Se quiser, conecte um assistente para conversar com o seu briefing e a sua biblioteca. Clientes como o Claude se conectam só com o endereço abaixo: você entra na sua conta e autoriza, sem colar código. Quem preferir pode criar um código de acesso manual.
-        </p>
-        <p className="mb-2 font-mono text-xs text-mu">Endereço do servidor: {origin}/api/mcp</p>
-        <TokenForm serverUrl={`${origin}/api/mcp`} />
-        {(tokens ?? []).length > 0 && (
-          <ul className="mt-4 divide-y divide-ln">
-            {tokens!.map((t) => (
-              <li key={t.id as string} className="flex items-center gap-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{t.name as string}</p>
-                  <p className="text-xs text-mu">{t.scope === "write" ? "ler e alterar preferências" : "só leitura"} · {t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
-                </div>
-                <form action={revokeApiToken.bind(null, t.id as string)}><button className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            <div className="mt-10" aria-labelledby="assuntos">
+              <h3 id="assuntos" className="text-xl font-bold tracking-tight">Assuntos</h3>
+              <p className="mb-4 mt-1 max-w-xl text-mu">Diga o que você quer ver mais ou menos. O Pulse procura o assunto no título, no resumo e na fonte. &quot;Nunca mostrar&quot; esconde o item de vez. Um assistente conectado por MCP também pode mexer aqui.</p>
+              <TopicForm />
+              {topics.length > 0 && (
+                <ul className="stagger mt-4 grid gap-2">
+                  {topics.map((t) => (
+                    <li key={t.topic} className={row}>
+                      <p className="min-w-0 flex-1 truncate font-semibold">{t.topic}</p>
+                      <span className="tag k-news flex-none" style={{ "--k": t.weight > 0 ? "var(--k-community)" : "var(--k-video)" } as React.CSSProperties}>{WEIGHT_LABEL[t.weight]}</span>
+                      <form action={removeTopic.bind(null, t.topic)}><button aria-label={`Remover o assunto ${t.topic}`} className={quiet}>Remover</button></form>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
 
-      <section className={card} aria-labelledby="apps-conectados">
-        <h2 id="apps-conectados" className="font-semibold">Apps conectados</h2>
-        <p className="mb-1 mt-1 text-sm text-mu">Aplicativos que você autorizou por login. Revogar corta o acesso na hora.</p>
-        {(apps ?? []).length === 0 ? (
-          <p className="text-sm text-mu">Nenhum app conectado.</p>
-        ) : (
-          <ul className="divide-y divide-ln">
-            {apps!.map((a) => {
-              const name = clientName.get(a.client_id as string) ?? "Aplicativo";
-              return (
-                <li key={a.id as string} className="flex items-center gap-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{name}</p>
-                    <p className="text-xs text-mu">{a.scope === "write" ? "ler e alterar preferências" : "só leitura"} · conectado em {new Date(a.created_at as string).toLocaleDateString("pt-BR")}</p>
-                  </div>
-                  <form action={revokeOAuthApp.bind(null, a.id as string)}><button aria-label={`Revogar acesso de ${name}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+          <Section id="telegram" title="Briefing no Telegram" sub="Receba o resumo do dia toda manhã e avalie ou salve sem sair da conversa.">
+            {!bot ? (
+              <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Indisponível: o bot do Telegram não está configurado neste servidor.</p>
+            ) : linked ? (
+              <div className="flex flex-wrap gap-2">
+                <form action={setTelegramDaily.bind(null, !link!.daily)}><button className={pill}>{link!.daily ? "Pausar envio diário" : "Retomar envio diário"}</button></form>
+                <form action={unlinkTelegram}><button className={pill}>Desconectar</button></form>
+              </div>
+            ) : link?.link_code ? (
+              <a href={`https://t.me/${bot}?start=${link.link_code}`} target="_blank" rel="noopener noreferrer" className="btn-primary">Abrir no Telegram e confirmar</a>
+            ) : (
+              <form action={startTelegramLink}><button className="btn-primary">Conectar Telegram</button></form>
+            )}
+          </Section>
+
+          <Section id="mcp" title="Converse com o Pulse" sub="Opcional. Conecte o Claude ou outro assistente e peça coisas como “mais futebol, menos política” ou “o que saiu hoje sobre IA”. No Claude, basta colar o endereço abaixo como conector: você entra na sua conta e autoriza, sem copiar código.">
+            <p className="mb-4 break-all rounded-2xl bg-sf2 px-4 py-3 font-mono text-sm">{origin}/api/mcp</p>
+            <TokenForm serverUrl={`${origin}/api/mcp`} />
+            {(tokens ?? []).length > 0 && (
+              <ul className="mt-4 grid gap-2">
+                {tokens!.map((t) => (
+                  <li key={t.id as string} className={row}>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{t.name as string}</p>
+                      <p className="text-xs text-mu">{t.scope === "write" ? "ler e alterar preferências" : "só leitura"} · {t.last_used_at ? `usado em ${new Date(t.last_used_at as string).toLocaleDateString("pt-BR")}` : "nunca usado"}</p>
+                    </div>
+                    <form action={revokeApiToken.bind(null, t.id as string)}><button className={quiet}>Revogar</button></form>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <section id="apps" aria-labelledby="apps-conectados" className="scroll-mt-8">
+            <h2 id="apps-conectados" className="text-2xl font-bold tracking-tight md:text-3xl">Apps conectados</h2>
+            <p className="mt-2 max-w-xl text-mu">Aplicativos que você autorizou por login. Revogar corta o acesso na hora.</p>
+            <div className="mt-5">
+              {(apps ?? []).length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Nenhum app conectado.</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {apps!.map((a) => {
+                    const cname = clientName.get(a.client_id as string) ?? "Aplicativo";
+                    return (
+                      <li key={a.id as string} className={row}>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold">{cname}</p>
+                          <p className="text-xs text-mu">{a.scope === "write" ? "ler e alterar preferências" : "só leitura"} · conectado em {new Date(a.created_at as string).toLocaleDateString("pt-BR")}</p>
+                        </div>
+                        <form action={revokeOAuthApp.bind(null, a.id as string)}><button aria-label={`Revogar acesso de ${cname}`} className={quiet}>Revogar</button></form>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
   );
 }

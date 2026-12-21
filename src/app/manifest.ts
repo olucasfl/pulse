@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Pulse",
     short_name: "Pulse",
-    description: "Vídeos, podcasts e notícias de acordo com o que importa para você.",
+    description: "O pulso do seu dia: vídeos, podcasts, notícias e conversas escolhidos para a sua rotina.",
     start_url: "/",
     display: "standalone",
     background_color: "#f6f3ec",

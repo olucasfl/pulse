@@ -34,6 +34,34 @@ const step = async (name, fn) => {
     await page.getByRole("button", { name: "Criar conta" }).click();
     await page.waitForURL((u) => !/signup|login/.test(u.pathname), { timeout: 15000 });
   });
+  await step("pesquisa de preferências no primeiro acesso", async () => {
+    await page.waitForURL(/\/welcome/, { timeout: 15000 });
+    await page.getByRole("heading", { name: /^Oi, .* Vamos montar o seu Pulse\./ }).waitFor();
+    await page.screenshot({ path: `${OUT}/00-pesquisa-intro.png` });
+    await page.getByRole("button", { name: "Começar" }).click();
+    const next = page.getByRole("button", { name: "Continuar" });
+    if (!(await next.isDisabled())) throw new Error("a primeira pergunta deveria exigir ao menos uma opção");
+    await page.locator("label", { hasText: "Tecnologia" }).click();
+    await page.locator("label", { hasText: "Ciência e espaço" }).click();
+    await page.screenshot({ path: `${OUT}/00-pesquisa-interesses.png` });
+    await next.click();
+    await page.getByRole("heading", { name: "Quais são os seus hobbies?" }).waitFor();
+    await page.locator("label", { hasText: "Jogar videogame" }).click();
+    await next.click();
+    await page.getByRole("heading", { name: "Em que formato você prefere?" }).waitFor();
+    await next.click();
+    await page.locator("label", { hasText: "Só português" }).click();
+    await next.click();
+    await next.click(); // quantidade: equilibrado
+    await page.getByRole("heading", { name: "O que você não quer ver?" }).waitFor();
+    await page.locator("label", { hasText: "Celebridades e fofoca" }).click();
+    await next.click();
+    await page.getByRole("heading", { name: "Tudo certo?" }).waitFor();
+    const resumo = await page.textContent("main");
+    if (!/Tecnologia/.test(resumo) || !/Só português/.test(resumo) || !/Celebridades/.test(resumo)) throw new Error("resumo não mostra as respostas: " + resumo.slice(0, 300));
+    await page.getByRole("button", { name: "Montar meu Pulse" }).click();
+    await page.waitForURL((u) => u.pathname === "/", { timeout: 90000 });
+  });
   await step("início vazio mostra atualização automática e depois conteúdo", async () => {
     await page.getByText(/Boa (dia|tarde|noite)/i).first().waitFor({ timeout: 10000 });
     await page.screenshot({ path: `${OUT}/01-inicio-inicial.png` });
@@ -41,11 +69,12 @@ const step = async (name, fn) => {
   await step("adiciona fontes pela UI (RSS, podcast, YouTube, site com feed)", async () => {
     await page.goto(APP + "/sources");
     for (const url of [`${FX}/feeds/news.xml`, `${FX}/feeds/pod.xml`, `${FX}/feeds/yt.xml`, `${FX}/site`]) {
-      await page.getByPlaceholder(/https/).fill(url);
+      await page.getByPlaceholder(/Link, @canal/).fill(url);
       await page.getByRole("button", { name: "Adicionar" }).click();
       await page.waitForTimeout(1500);
     }
-    await page.getByPlaceholder(/https/).fill(`${FX}/feeds/comm.xml`);
+    await page.getByPlaceholder(/Link, @canal/).fill(`${FX}/feeds/comm.xml`);
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.locator("#kind").selectOption("community");
     await page.getByRole("button", { name: "Adicionar" }).click();
     await page.waitForTimeout(1500);
@@ -65,6 +94,7 @@ const step = async (name, fn) => {
   });
   await step("catálogo: busca, desativar e ativar persistem", async () => {
     await page.goto(APP + "/sources");
+    await page.getByRole("switch").first().waitFor();
     const total = await page.getByRole("switch").count();
     if (total < 20) throw new Error("catálogo pequeno demais: " + total);
     await page.getByLabel("Buscar fontes").fill("tecnoblog");
@@ -88,6 +118,7 @@ const step = async (name, fn) => {
   await step("catálogo: filtros e ativar/desativar em massa", async () => {
     await page.goto(APP + "/sources");
     await page.getByRole("button", { name: "Comunidade", exact: true }).click();
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
     await page.getByLabel("Idioma").selectOption("pt");
     const n = await page.getByRole("switch").count();
     if (n < 3) throw new Error("poucas fontes de comunidade em português: " + n);
@@ -105,7 +136,7 @@ const step = async (name, fn) => {
   });
   await step("comunidade no feed, sem rodapé do Reddit", async () => {
     await page.goto(APP + "/feed");
-    await page.getByRole("link", { name: "Comunidade", exact: true }).click();
+    await page.getByRole("link", { name: "Conversas", exact: true }).click();
     await page.waitForURL(/type=community/);
     await page.waitForTimeout(800);
     const main = await page.textContent("main");
@@ -205,7 +236,7 @@ const step = async (name, fn) => {
     if (!r.err) throw new Error("assunto curto deveria falhar");
     r = await tool("set_topic", { topic: "noticia 4", weight: 2 });
     const prefs = JSON.parse((await tool("list_preferences", {})).text);
-    if (prefs.assuntos.length !== 2) throw new Error("list_preferences: " + JSON.stringify(prefs));
+    if (!prefs.assuntos.some((x) => x.assunto === "noticia 2") || !prefs.assuntos.some((x) => x.assunto === "noticia 4")) throw new Error("list_preferences: " + JSON.stringify(prefs));
     const feed = JSON.parse(await feedText());
     if (!feed[0].titulo.includes("Notícia 4")) throw new Error("assunto +2 não subiu o item: " + feed[0].titulo);
     // Aparece em Conta e dá para remover pela tela.
@@ -341,14 +372,34 @@ const step = async (name, fn) => {
     await p4.waitForURL((u) => !/login/.test(u.pathname), { timeout: 15000 });
     await c4.close();
   });
+  await step("pesquisa: pular usa o padrão; refazer vem preenchida; conta mostra o perfil", async () => {
+    const c6 = await browser.newContext(); const p6 = await c6.newPage();
+    await p6.goto(APP + "/signup");
+    await p6.getByLabel("E-mail").fill(`p${Date.now()}@teste.dev`); await p6.getByLabel("Senha", { exact: true }).fill("outra-senha-123");
+    await p6.getByRole("button", { name: "Criar conta" }).click();
+    await p6.waitForURL(/\/welcome/, { timeout: 15000 });
+    await p6.getByRole("button", { name: "Pular e usar o padrão" }).click();
+    await p6.waitForURL((u) => u.pathname === "/", { timeout: 90000 });
+    await p6.goto(APP + "/"); await p6.waitForTimeout(500);
+    if (/\/welcome/.test(p6.url())) throw new Error("voltou para a pesquisa depois de pular");
+    await c6.close();
+    await page.goto(APP + "/account");
+    if (!(await page.textContent("body")).includes("Seu perfil de interesses")) throw new Error("conta sem o perfil");
+    await page.getByRole("link", { name: "Refazer a pesquisa" }).click();
+    await page.getByRole("heading", { name: "O que você quer acompanhar?" }).waitFor();
+    if (!(await page.locator("label", { hasText: "Tecnologia" }).locator("input").isChecked())) throw new Error("refazer deveria vir preenchida");
+  });
   await step("mobile 390px sem overflow horizontal", async () => {
     const c5 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await ctx.storageState() });
     const p5 = await c5.newPage();
     for (const r of ["/", "/feed", "/library", "/sources", "/tracks", "/account"]) {
       await p5.goto(APP + r); await p5.waitForTimeout(600);
       const ov = await p5.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if (ov > 1) throw new Error(`${r} overflow ${ov}px`);
       await p5.screenshot({ path: `${OUT}/m${r.replace(/\//g, "_") || "_home"}.png` });
+      if (ov > 1) {
+        const who = await p5.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 5).map((e) => e.tagName + "." + String(e.className).slice(0, 50)));
+        throw new Error(`${r} overflow ${ov}px ${who.join(" | ")}`);
+      }
     }
     await c5.close();
   });

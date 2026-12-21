@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Logo } from "@/components/logo";
 import { signOut } from "@/lib/actions";
 import { clearOfflineData } from "@/lib/offline";
 
@@ -25,31 +26,30 @@ function Icon({ d }: { d: string }) {
 export function Nav({ name }: { name: string }) {
   const path = usePathname();
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const initial = (name.trim().charAt(0) || "P").toUpperCase();
   return (
     <>
       <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col gap-1 border-r border-ln bg-bg p-4 md:flex">
-        <div className="flex items-center gap-2.5 px-3 pb-5 pt-1">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-192.png" alt="" className="size-8 rounded-lg" />
-          <span className="text-xl font-bold tracking-tight">Pulse</span>
-        </div>
+        <div className="px-3 pb-6 pt-1"><Logo className="text-xl" /></div>
         {ITEMS.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-lg px-3 ${active(i.href) ? "bg-sf2 font-semibold text-tx shadow-[inset_3px_0_0_var(--ac)]" : "text-mu hover:bg-sf2"}`}>
-            <Icon d={i.d} />
+            className={`group flex min-h-11 items-center gap-3 rounded-full px-4 transition-[background,color,transform] duration-300 ease-[var(--e1)] active:scale-[.98] ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu hover:bg-sf2 hover:text-tx"}`}>
+            <span className="transition-transform duration-300 ease-[var(--e1)] group-hover:scale-110"><Icon d={i.d} /></span>
             {i.label}
           </Link>
         ))}
-        <div className="mt-auto border-t border-ln pt-3">
-          <p className="truncate px-3 pb-2 text-sm text-mu">{name}</p>
+        <div className="mt-auto flex items-center gap-3 border-t border-ln px-1 pt-4">
+          <span aria-hidden className="grid size-9 flex-none place-items-center rounded-full bg-ac font-bold text-white">{initial}</span>
+          <p className="min-w-0 flex-1 truncate text-sm text-mu">{name}</p>
           <form action={signOut} onSubmit={() => void clearOfflineData()}>
-            <button className="min-h-11 w-full rounded-xl px-3 text-left text-mu hover:bg-sf">Sair</button>
+            <button className="min-h-11 rounded-full px-3 text-sm text-mu hover:bg-sf2 hover:text-tx">Sair</button>
           </form>
         </div>
       </aside>
-      <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-ln bg-bg pb-2 md:hidden">
+      <nav aria-label="Navegação principal" className="glass fixed inset-x-3 bottom-3 z-20 flex rounded-[1.6rem] border border-ln p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
         {ITEMS.filter((i) => !i.desktopOnly).map((i) => (
-          <Link key={i.href} href={i.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${active(i.href) ? "font-semibold text-tx" : "text-mu"}`}>
+          <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
+            className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.2rem] text-[11px] transition-[background,color] duration-300 ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu"}`}>
             <Icon d={i.d} />
             {i.label}
           </Link>

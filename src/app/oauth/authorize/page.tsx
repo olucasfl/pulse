@@ -1,3 +1,4 @@
+import { Logo } from "@/components/logo";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadAuthRequest } from "@/lib/oauth-server";
@@ -11,11 +12,7 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   const sp = await searchParams;
   const shell = (children: React.ReactNode) => (
     <main className="mx-auto grid min-h-screen max-w-md content-center gap-6 px-6 py-10">
-      <div className="flex items-center gap-2.5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" className="size-9 rounded-lg" />
-        <span className="text-xl font-bold tracking-tight">Pulse</span>
-      </div>
+      <Logo className="text-xl" />
       {children}
     </main>
   );

@@ -31,9 +31,9 @@ export function toRows(source: SourceRow, feed: ParsedFeed) {
     }));
 }
 
-export async function ingestSource(db: SupabaseClient, source: SourceRow) {
+export async function ingestSource(db: SupabaseClient, source: SourceRow, timeoutMs?: number) {
   try {
-    const feed = parseFeed(await fetchText(source.feed_url));
+    const feed = parseFeed(await fetchText(source.feed_url, timeoutMs));
     const rows = toRows(source, feed);
     if (rows.length) {
       const { error } = await db.from("items").upsert(rows, { onConflict: "source_id,guid", ignoreDuplicates: true });
@@ -65,4 +65,27 @@ export async function ingestAll(db: SupabaseClient, concurrency = 5) {
     }),
   );
   return results;
+}
+
+/**
+ * Coleta só estas fontes, na ordem dada, com limite de tempo total (a função do Vercel tem prazo).
+ * Fontes coletadas há pouco (cooldownMs) são puladas: ninguém consegue martelar um site por aqui.
+ */
+export async function ingestIds(db: SupabaseClient, ids: string[], opts: { concurrency?: number; budgetMs?: number; cooldownMs?: number } = {}) {
+  const { concurrency = 8, budgetMs = 40_000, cooldownMs = 0 } = opts;
+  if (ids.length === 0) return { results: [] as Awaited<ReturnType<typeof ingestSource>>[], skipped: 0 };
+  const { data, error } = await db.from("sources").select("id, kind, feed_url, last_fetched_at").in("id", ids);
+  if (error) throw new Error(error.message);
+  const rows = new Map((data ?? []).map((r) => [r.id as string, r]));
+  const fresh = (t: unknown) => cooldownMs > 0 && typeof t === "string" && Date.now() - new Date(t).getTime() < cooldownMs;
+  const queue = ids.flatMap((id) => { const r = rows.get(id); return r && !fresh(r.last_fetched_at) ? [r as SourceRow] : []; });
+  const skipped = ids.length - queue.length;
+  const deadline = Date.now() + budgetMs;
+  const results: Awaited<ReturnType<typeof ingestSource>>[] = [];
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+      for (let src = queue.shift(); src && Date.now() < deadline; src = queue.shift()) results.push(await ingestSource(db, src, 7_000));
+    }),
+  );
+  return { results, skipped };
 }

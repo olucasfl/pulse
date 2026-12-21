@@ -6,7 +6,7 @@ import { createClient } from "./supabase/server";
 import { createAdminClient } from "./supabase/admin";
 import { resolveSource } from "./ingest/resolve";
 import { inferKind } from "./ingest/community";
-import { ingestAll, ingestSource } from "./ingest/run";
+import { ingestAll, ingestIds, ingestSource } from "./ingest/run";
 import { isLocalMode } from "./local/mode";
 import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
@@ -228,15 +228,28 @@ export async function unlinkTelegram() {
 
 // ---------- Modo local ----------
 
-/** Busca as fontes agora. No Supabase isso é feito pelo cron; localmente não há cron. */
+/**
+ * Busca as fontes agora. Localmente coleta tudo. No Supabase coleta só as fontes de quem pediu,
+ * pulando as coletadas há menos de 10 minutos (o cron diário cuida do resto).
+ */
 export async function refreshNow(): Promise<string> {
-  await requireUser();
-  if (!isLocalMode()) return "A coleta roda automaticamente todo dia.";
-  const results = await ingestAll(createAdminClient());
+  const { db, user } = await requireUser();
+  if (isLocalMode()) {
+    const results = await ingestAll(createAdminClient());
+    const ok = results.filter((r) => r.ok).length;
+    const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
+    revalidatePath("/", "layout");
+    return `${ok} de ${results.length} fontes atualizadas, ${items} itens.`;
+  }
+  const { data: subs } = await db.from("user_sources").select("source_id").eq("user_id", user.id);
+  const ids = (subs ?? []).map((r) => r.source_id as string);
+  if (ids.length === 0) return "Você não tem fontes ligadas. Abra Fontes e ligue algumas.";
+  const { results, skipped } = await ingestIds(createAdminClient(), ids, { budgetMs: 40_000, cooldownMs: 10 * 60_000 });
+  revalidatePath("/", "layout");
+  if (results.length === 0) return "Tudo já está atualizado (coletado há poucos minutos).";
   const ok = results.filter((r) => r.ok).length;
   const items = results.reduce((n, r) => n + (r.ok ? r.items : 0), 0);
-  revalidatePath("/", "layout");
-  return `${ok} de ${results.length} fontes atualizadas, ${items} itens.`;
+  return `${ok} de ${results.length} fontes atualizadas, ${items} itens${skipped ? `. ${skipped} já estavam em dia` : ""}.`;
 }
 
 export async function setTopic(_prev: string | null, form: FormData): Promise<string | null> {

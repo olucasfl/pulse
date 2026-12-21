@@ -154,6 +154,16 @@ S = [
  # ---- Comunidade: o que as pessoas estão falando (não só fontes oficiais)
  (C,"Em alta no Google (Brasil)","https://trends.google.com/trending/rss?geo=BR","Em alta","pt",1),
  (C,"Em alta no Google (EUA)","https://trends.google.com/trending/rss?geo=US","Em alta","en",0),
+ # ---- Google Notícias por assunto (cobrem o que falta em português)
+ (N,"Google Notícias: inteligência artificial","https://news.google.com/rss/search?q=intelig%C3%AAncia+artificial&hl=pt-BR&gl=BR&ceid=BR:pt-419","IA","pt",0),
+ (N,"Google Notícias: saúde","https://news.google.com/rss/search?q=sa%C3%BAde&hl=pt-BR&gl=BR&ceid=BR:pt-419","Saúde","pt",0),
+ (N,"Google Notícias: games","https://news.google.com/rss/search?q=games+OR+videogame&hl=pt-BR&gl=BR&ceid=BR:pt-419","Games","pt",0),
+ (N,"Google Notícias: futebol","https://news.google.com/rss/search?q=futebol&hl=pt-BR&gl=BR&ceid=BR:pt-419","Esportes","pt",0),
+ (N,"Google Notícias: economia","https://news.google.com/rss/search?q=economia&hl=pt-BR&gl=BR&ceid=BR:pt-419","Economia","pt",0),
+ (N,"Google Notícias: ciência","https://news.google.com/rss/search?q=ci%C3%AAncia&hl=pt-BR&gl=BR&ceid=BR:pt-419","Ciência","pt",0),
+ (N,"Google Notícias: cinema e séries","https://news.google.com/rss/search?q=cinema+OR+s%C3%A9ries&hl=pt-BR&gl=BR&ceid=BR:pt-419","Cultura","pt",0),
+ (N,"Google Notícias: tecnologia","https://news.google.com/rss/search?q=tecnologia&hl=pt-BR&gl=BR&ceid=BR:pt-419","Tecnologia","pt",0),
+ (N,"Google Notícias: programação","https://news.google.com/rss/search?q=programa%C3%A7%C3%A3o+OR+desenvolvimento+de+software&hl=pt-BR&gl=BR&ceid=BR:pt-419","Programação","pt",0),
  (C,"Reddit r/brasil",RD("brasil"),"Brasil","pt",1),
  (C,"Reddit r/brasilivre",RD("brasilivre"),"Brasil","pt",0),
  (C,"Reddit r/brdev",RD("brdev"),"Programação","pt",0),

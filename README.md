@@ -67,3 +67,8 @@ src/proxy.ts         sessão e proteção de rotas
 - Spotify não toca no app (API restrita); use os feeds RSS dos podcasts. Reddit e X ficaram de fora.
 - O progresso de vídeo do YouTube não é salvo (o embed não expõe isso sem a API do player).
 - Vercel Hobby é para uso não comercial.
+
+## Primeiro acesso e marca
+
+- Na primeira entrada o Pulse faz uma pesquisa curta (assuntos, hobbies, formatos, idioma, volume, o que evitar), liga as fontes certas e já coleta o conteúdo. Dá para pular (usa o padrão) e refazer em Conta. Requer `0007_onboarding.sql`.
+- Marca em `public/brand` (SVGs claro/escuro/mono, com e sem título, ficha em `/brand`). Gerada por `scripts/make-brand.py` e `scripts/make-icons.cjs`.

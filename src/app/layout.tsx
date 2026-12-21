@@ -8,8 +8,10 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Pulse",
-  description: "Vídeos, podcasts e notícias de acordo com o que importa para você.",
+  description: "O pulso do seu dia: vídeos, podcasts, notícias e conversas escolhidos para a sua rotina.",
   icons: { apple: "/icons/apple-touch-icon.png" },
+  openGraph: { title: "Pulse", description: "O pulso do seu dia.", images: [{ url: "/brand/pulse-og.png", width: 1200, height: 630 }], locale: "pt_BR", type: "website" },
+  twitter: { card: "summary_large_image", images: ["/brand/pulse-og.png"] },
   appleWebApp: { capable: true, title: "Pulse", statusBarStyle: "black-translucent" },
 };
 

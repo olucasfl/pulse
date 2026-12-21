@@ -3,28 +3,32 @@ import { Cover } from "./cover";
 import { dur } from "./item-card";
 import { PlayButton } from "./play-button";
 
-const KIND = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Comunidade" } as const;
+const KIND = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Conversa" } as const;
 
-/** Destaque do dia, em página de jornal: manchete grande em serifa de um lado, imagem do outro. */
+/** Destaque do dia: imagem de ponta a ponta, título enorme por cima e o botão de ação à mão. */
 export function Billboard({ item, greeting, count }: { item: FeedEntry; greeting: string; count: number }) {
   const d = dur(item.durationSec);
   const cta = item.kind === "news" ? "Ler agora" : item.kind === "community" ? "Ver a conversa" : item.kind === "video" ? "Assistir" : "Ouvir";
   return (
-    <section aria-label="Destaque do dia" className="rule mt-2 grid gap-6 pt-5 md:mt-6 md:grid-cols-[1.15fr_1fr] md:gap-10 md:pt-6">
-      <div className="flex flex-col justify-center gap-4 md:order-1">
-        <p className="kicker"><b>{greeting}</b> · seu briefing de hoje · {count} itens</p>
-        <h1 className="text-balance text-4xl font-bold leading-[1.02] md:text-6xl">{item.title}</h1>
-        {item.summary && <p className="line-clamp-3 max-w-xl text-lg text-mu">{item.summary}</p>}
-        <p className="kicker">{KIND[item.kind]} · {item.sourceTitle}{d ? ` · ${d}` : ""}</p>
-        <div className="mt-1 flex flex-wrap gap-2">
-          <PlayButton item={item} className="btn-primary">
+    <section aria-label="Destaque do dia" className="relative isolate mt-3 flex min-h-[27rem] items-end overflow-hidden rounded-[1.75rem] bg-[#0e0d0c] text-white md:min-h-[36rem] md:rounded-[2.25rem]">
+      <div className="absolute inset-0 -z-20"><div className="hero-img size-full origin-center"><Cover item={item} priority /></div></div>
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgba(8,7,6,.95)_8%,rgba(8,7,6,.55)_52%,rgba(8,7,6,.12))]" />
+      <div className="grid max-w-3xl gap-4 p-6 md:gap-5 md:p-12">
+        <p className="kicker rise !text-white/80"><b className="!text-white">{greeting}</b> · {count} {count === 1 ? "coisa separada" : "coisas separadas"} para você hoje</p>
+        <h1 className="rise text-balance text-4xl font-bold leading-[1.02] md:text-6xl" style={{ "--d": 1 } as React.CSSProperties}>{item.title}</h1>
+        {item.summary && <p className="rise line-clamp-3 max-w-xl text-base text-white/80 md:text-lg" style={{ "--d": 2 } as React.CSSProperties}>{item.summary}</p>}
+        <p className="rise flex flex-wrap items-center gap-2 text-sm text-white/75" style={{ "--d": 2 } as React.CSSProperties}>
+          <span className={`tag k-${item.kind}`}>{KIND[item.kind]}</span>
+          <span>{item.sourceTitle}{d ? ` · ${d}` : ""}</span>
+        </p>
+        <div className="rise mt-1 flex flex-wrap gap-3" style={{ "--d": 3 } as React.CSSProperties}>
+          <PlayButton item={item} className="btn-light">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
             {cta}
           </PlayButton>
-          <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-ghost">Abrir no original</a>
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-glass">Abrir no original</a>
         </div>
       </div>
-      <div className="aspect-video overflow-hidden rounded-xl border md:aspect-[4/3] border-ln md:order-2"><Cover item={item} priority /></div>
     </section>
   );
 }

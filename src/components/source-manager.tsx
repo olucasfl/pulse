@@ -63,74 +63,77 @@ export function SourceManager({ sources }: { sources: SourceEntry[] }) {
   const chip = (on: boolean) => ({ className: "chip", "aria-current": on, type: "button" as const });
 
   return (
-    <section aria-label="Gerenciar fontes" className="mt-8">
-      <div className="rule flex flex-wrap items-baseline justify-between gap-2 pt-2">
-        <h2 className="text-2xl font-bold">Catálogo de fontes</h2>
-        <p className="text-mu" aria-live="polite">{active} de {state.length} ativas</p>
+    <section aria-label="Gerenciar fontes" className="mt-12">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="text-2xl font-bold tracking-tight md:text-4xl">Catálogo</h2>
+        <p className="text-mu" aria-live="polite"><b className="text-tx">{active}</b> de {state.length} ativas</p>
       </div>
 
-      <div className="mt-4 grid gap-3">
+      <div className="mt-5 grid gap-3">
         <div>
           <label htmlFor="busca" className="sr-only">Buscar fontes</label>
-          <input id="busca" type="search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Buscar por nome, assunto ou site" className="input" />
+          <input id="busca" type="search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Buscar por nome, assunto ou site" className="input !rounded-full !px-5" />
         </div>
         <div role="group" aria-label="Tipo" className="flex gap-2 overflow-x-auto pb-1">
           {KINDS.map((k) => <button key={k.key} onClick={() => { setKind(k.key); setLimit(PAGE); }} {...chip(kind === k.key)}>{k.label}</button>)}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <label className="sr-only" htmlFor="cat">Categoria</label>
-          <select id="cat" value={category} onChange={(e) => { setCategory(e.target.value); setLimit(PAGE); }} className="input input-auto">
-            <option value="all">Todas as categorias</option>
-            {categories.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
-          </select>
-          <label className="sr-only" htmlFor="idioma">Idioma</label>
-          <select id="idioma" value={lang} onChange={(e) => { setLang(e.target.value as typeof lang); setLimit(PAGE); }} className="input input-auto">
-            <option value="all">Todos os idiomas</option>
-            <option value="pt">Português</option>
-            <option value="en">Inglês</option>
-          </select>
-          <label className="sr-only" htmlFor="estado">Estado</label>
-          <select id="estado" value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setLimit(PAGE); }} className="input input-auto">
-            <option value="all">Ativas e desativadas</option>
-            <option value="on">Só as ativas</option>
-            <option value="off">Só as desativadas</option>
-          </select>
-          {filtering && <button type="button" onClick={reset} className="btn-ghost">Limpar filtros</button>}
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-ln py-3">
-        <p className="text-sm text-mu" aria-live="polite">{visible.length} {visible.length === 1 ? "fonte" : "fontes"} {filtering ? "com esses filtros" : "no catálogo"}</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => bulk(true)} disabled={visible.length === 0} className="btn-ghost min-h-10 disabled:opacity-50">Ativar as {visible.length}</button>
-          <button type="button" onClick={() => bulk(false)} disabled={visible.length === 0} className="btn-ghost min-h-10 disabled:opacity-50">Desativar as {visible.length}</button>
-        </div>
+        <details className="group rounded-2xl border border-ln bg-sf open:pb-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold marker:hidden [&::-webkit-details-marker]:hidden">
+            <span>Filtros e ações em lote{filtering ? " (filtrando)" : ""}</span>
+            <svg className="transition-transform duration-300 group-open:rotate-180" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+          </summary>
+          <div className="flex flex-wrap gap-2 px-4">
+            <label className="sr-only" htmlFor="cat">Categoria</label>
+            <select id="cat" value={category} onChange={(e) => { setCategory(e.target.value); setLimit(PAGE); }} className="input input-auto">
+              <option value="all">Todas as categorias</option>
+              {categories.map(([c, n]) => <option key={c} value={c}>{c} ({n})</option>)}
+            </select>
+            <label className="sr-only" htmlFor="idioma">Idioma</label>
+            <select id="idioma" value={lang} onChange={(e) => { setLang(e.target.value as typeof lang); setLimit(PAGE); }} className="input input-auto">
+              <option value="all">Todos os idiomas</option>
+              <option value="pt">Português</option>
+              <option value="en">Inglês</option>
+            </select>
+            <label className="sr-only" htmlFor="estado">Estado</label>
+            <select id="estado" value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setLimit(PAGE); }} className="input input-auto">
+              <option value="all">Ativas e desativadas</option>
+              <option value="on">Só as ativas</option>
+              <option value="off">Só as desativadas</option>
+            </select>
+            {filtering && <button type="button" onClick={reset} className="btn-ghost min-h-11">Limpar filtros</button>}
+          </div>
+          <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ln pt-4">
+            <p className="text-sm text-mu" aria-live="polite">{visible.length} {visible.length === 1 ? "fonte" : "fontes"} {filtering ? "com esses filtros" : "no catálogo"}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => bulk(true)} disabled={visible.length === 0} className="btn-ghost min-h-10 disabled:opacity-50">Ativar as {visible.length}</button>
+              <button type="button" onClick={() => bulk(false)} disabled={visible.length === 0} className="btn-ghost min-h-10 disabled:opacity-50">Desativar as {visible.length}</button>
+            </div>
+          </div>
+        </details>
       </div>
 
       {visible.length === 0 ? (
-        <p className="py-10 text-center text-mu">Nenhuma fonte com esses filtros. Tente outra busca ou adicione a sua acima.</p>
+        <p className="mt-8 rounded-3xl border border-dashed border-ln p-10 text-center text-mu">Nenhuma fonte com esses filtros. Tente outra busca ou adicione a sua lá em cima.</p>
       ) : (
-        <ul className="divide-y divide-ln">
+        <ul className="stagger mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
           {shown.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 py-3">
+            <li key={s.id} className={`lift k-${s.kind} flex min-w-0 items-center gap-3 rounded-2xl border bg-sf p-4 ${s.subscribed ? "border-ln" : "border-ln opacity-80"}`}>
+              <span aria-hidden className="grid size-11 flex-none place-items-center rounded-xl bg-[var(--k)] text-lg font-bold text-on-k">{s.title.trim().charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{s.title}</p>
-                <p className="text-xs text-mu">
-                  {KIND_LABEL[s.kind]}{s.category ? ` · ${s.category}` : ""}{s.lang ? ` · ${s.lang === "pt" ? "PT" : "EN"}` : ""}{s.mine ? " · adicionada por você" : ""}
+                <p className="truncate text-xs text-mu">
+                  {KIND_LABEL[s.kind]}{s.category ? ` · ${s.category}` : ""}{s.lang ? ` · ${s.lang === "pt" ? "PT" : "EN"}` : ""}{s.mine ? " · sua" : ""}
                   {s.lastError ? <span className="text-warn"> · falhou na última coleta</span> : null}
                 </p>
               </div>
-              {s.mine && <button type="button" onClick={() => remove(s)} aria-label={`Remover ${s.title}`} className="min-h-11 rounded-lg px-3 text-sm text-mu hover:bg-sf2">Remover</button>}
-              <button type="button" role="switch" aria-checked={s.subscribed} aria-label={s.title} onClick={() => toggle(s)}
-                className={`relative h-7 w-12 flex-none rounded-full border border-ln ${s.subscribed ? "bg-ac" : "bg-sf2"}`}>
-                <i className={`absolute left-0.5 top-0.5 size-5 rounded-full bg-white transition-transform ${s.subscribed ? "translate-x-5" : ""}`} />
-              </button>
+              {s.mine && <button type="button" onClick={() => remove(s)} aria-label={`Remover ${s.title}`} className="min-h-11 flex-none rounded-full px-3 text-sm text-mu hover:bg-sf2 hover:text-tx">Remover</button>}
+              <button type="button" role="switch" aria-checked={s.subscribed} aria-label={s.title} onClick={() => toggle(s)} className="sw" />
             </li>
           ))}
         </ul>
       )}
       {visible.length > shown.length && (
-        <div className="py-4 text-center"><button type="button" onClick={() => setLimit(limit + PAGE)} className="btn-ghost">Mostrar mais ({visible.length - shown.length})</button></div>
+        <div className="py-8 text-center"><button type="button" onClick={() => setLimit(limit + PAGE)} className="btn-ghost">Mostrar mais ({visible.length - shown.length})</button></div>
       )}
     </section>
   );

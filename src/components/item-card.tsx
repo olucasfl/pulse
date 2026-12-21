@@ -3,7 +3,7 @@ import { Cover } from "./cover";
 import { ItemActions } from "./item-actions";
 import { PlayButton } from "./play-button";
 
-const KIND_LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Comunidade" } as const;
+const KIND_LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast", community: "Conversa" } as const;
 
 export function ago(iso: string): string {
   const h = Math.round((Date.now() - new Date(iso).getTime()) / 3_600_000);
@@ -24,10 +24,10 @@ export function ItemCard({ item, className = "" }: { item: FeedEntry; className?
     <article className={`card reveal ${className}`}>
       <PlayButton item={item} className="thumb group relative block aspect-video w-full overflow-hidden rounded-lg bg-bg2 text-left">
         <Cover item={item} />
-        <span className="absolute left-2 top-2 rounded bg-bg px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-tx">{KIND_LABEL[item.kind]}</span>
-        {d && <span className="absolute bottom-2 right-2 rounded bg-bg px-2 py-1 font-mono text-[10px] text-tx">{d}</span>}
+        <span className={`tag k-${item.kind} absolute left-3 top-3`}>{KIND_LABEL[item.kind]}</span>
+        {d && <span className="glass absolute bottom-3 right-3 rounded-full px-2.5 py-1 font-mono text-[10px] text-tx">{d}</span>}
         {(item.kind === "video" || item.kind === "podcast") && (
-          <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 scale-90 place-items-center rounded-full bg-white/90 text-black opacity-0 transition-all group-hover:scale-100 group-hover:opacity-100">
+          <span className="absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 scale-75 place-items-center rounded-full bg-white text-black opacity-0 shadow-xl transition-[transform,opacity] duration-500 ease-[var(--e1)] group-hover:scale-100 group-hover:opacity-100 group-focus-visible:scale-100 group-focus-visible:opacity-100">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
           </span>
         )}
@@ -38,7 +38,7 @@ export function ItemCard({ item, className = "" }: { item: FeedEntry; className?
         )}
         <span className="sr-only">Abrir {item.title}</span>
       </PlayButton>
-      <h3 className="mt-3 line-clamp-2 text-lg leading-snug">{item.title}</h3>
+      <h3 className="mt-4 line-clamp-2 text-lg leading-snug">{item.title}</h3>
       <p className="mt-0.5 text-xs text-mu">{item.sourceTitle} · {ago(item.publishedAt)}</p>
       {item.summary && <p className="mt-2 line-clamp-2 text-sm text-mu">{item.summary}</p>}
       <ItemActions id={item.id} liked={item.liked} saved={item.saved} url={item.url} />

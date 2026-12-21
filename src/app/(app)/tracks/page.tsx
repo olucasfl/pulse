@@ -1,4 +1,5 @@
 import { addToTrack, createTrack, deleteTrack, removeEntry, setEntryDone } from "@/lib/actions";
+import { PageHeader } from "@/components/page-header";
 import { getLibrary } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,15 +28,14 @@ export default async function TracksPage() {
 
   return (
     <main className="mx-auto max-w-3xl">
-      <h1 className="pt-6 text-3xl font-bold tracking-tight">Trilhas</h1>
-      <p className="mt-1 text-mu">Monte uma sequência de vídeos, podcasts e leituras para estudar um assunto, com o progresso de cada uma. Os itens vêm dos seus salvos.</p>
+      <PageHeader kicker="Estudo guiado" title="Suas trilhas" sub="Junte vídeos, podcasts e leituras numa sequência e acompanhe o progresso. Os itens vêm dos seus salvos." />
 
       <form action={createTrack} className="mt-6 flex gap-2">
-        <input name="title" required maxLength={120} placeholder="Nome da trilha, ex.: História da Igreja" className="min-h-11 min-w-0 flex-1 rounded-xl border border-ln bg-sf px-4 placeholder:text-mu" />
-        <button className="min-h-11 rounded-lg bg-tx px-5 font-semibold text-bg">Criar</button>
+        <input name="title" required maxLength={120} placeholder="Nome da trilha, ex.: Fundamentos de IA" className="input min-w-0 flex-1" />
+        <button className="btn-primary shrink-0">Criar</button>
       </form>
 
-      {tracks.length === 0 && <p className="mt-8 text-sm text-mu">Nenhuma trilha ainda.</p>}
+      {tracks.length === 0 && <p className="mt-8 rounded-3xl border border-dashed border-ln p-8 text-mu">Nenhuma trilha ainda. Dê um nome ao assunto que você quer estudar e comece pelos itens que já salvou.</p>}
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5">
         {tracks.map((t) => {
           const entries = [...t.track_entries].sort((a, b) => a.position - b.position);
@@ -44,7 +44,7 @@ export default async function TracksPage() {
           const inTrack = new Set(entries.map((e) => e.items?.id));
           const options = saved.filter((s) => !inTrack.has(s.id));
           return (
-            <section key={t.id} className="rounded-xl border border-ln bg-sf p-4">
+            <section key={t.id} className="rounded-3xl border border-ln bg-sf p-5">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <h2 className="text-lg font-semibold">{t.title}</h2>

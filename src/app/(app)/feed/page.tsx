@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ItemCard } from "@/components/item-card";
+import { PageHeader } from "@/components/page-header";
 import { getRankedFeed } from "@/lib/data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,7 +9,7 @@ const TYPES = [
   { key: "video", label: "Vídeos" },
   { key: "podcast", label: "Podcasts" },
   { key: "news", label: "Notícias" },
-  { key: "community", label: "Comunidade" },
+  { key: "community", label: "Conversas" },
 ] as const;
 
 export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
@@ -21,8 +22,8 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
 
   return (
     <main className="mx-auto max-w-6xl">
-      <h1 className="pt-6 text-4xl font-bold tracking-tight">Feed</h1>
-      <nav aria-label="Filtrar por tipo" className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      <PageHeader kicker={`${all.length} ${all.length === 1 ? "item" : "itens"} nos últimos dias`} title="Tudo o que chegou" sub="Ordenado pelo seu gosto: o que é novo e vem das fontes que você mais curte aparece primeiro." />
+      <nav aria-label="Filtrar por tipo" className="mt-5 flex gap-2 overflow-x-auto pb-1">
         {TYPES.map((t) => (
           <Link key={t.key} href={t.key === "all" ? "/feed" : `/feed?type=${t.key}`}
             className="chip" aria-current={type === t.key}>
@@ -31,9 +32,9 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
         ))}
       </nav>
       {items.length === 0 ? (
-        <p className="mt-10 text-mu">Nada por aqui ainda. <Link href="/sources" className="underline">Adicione fontes</Link>.</p>
+        <p className="mt-12 rounded-3xl border border-dashed border-ln p-10 text-center text-mu">Nada com esse filtro por enquanto. Tente outro tipo ou <Link href="/sources" className="font-semibold text-tx underline underline-offset-4">ligue mais fontes</Link>.</p>
       ) : (
-        <div className="mt-5 grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((i) => <ItemCard key={i.id} item={i} />)}
         </div>
       )}

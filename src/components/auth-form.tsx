@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -33,11 +34,7 @@ export function AuthForm({ mode, action }: Props) {
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Painel de marca: sempre em tinta escura, nos dois temas */}
       <aside className="flex flex-col justify-between gap-6 bg-[#17150f] px-6 py-6 lg:gap-10 text-[#f3efe6] sm:px-10 lg:px-14 lg:py-12">
-        <div className="flex items-center gap-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-192.png" alt="" className="size-9 rounded-lg" />
-          <span className="text-xl font-bold tracking-tight">Pulse</span>
-        </div>
+        <Logo className="text-xl" dot="#ff7358" />
         <div>
           <h2 className="max-w-md text-balance text-3xl font-bold leading-[1.05] sm:text-5xl lg:text-6xl">Tudo o que importa, num só lugar.</h2>
           <p className="mt-4 hidden max-w-md text-lg text-[#b9b3a3] sm:block">Vídeos, podcasts e notícias de fontes públicas, em um briefing diário feito para você.</p>
