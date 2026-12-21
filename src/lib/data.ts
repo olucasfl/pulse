@@ -310,24 +310,19 @@ async function communityRows(db: SupabaseClient, ids: string[], since: string, l
  * Aba Comunidade: o ranking "Mais comentados agora" (top 10, últimas 36 h, fontes Em alta + as que a pessoa assina)
  * e a lista de conversas das fontes dela, por "mais comentados" ou "mais recentes".
  */
-export async function getCommunity(
-  db: SupabaseClient,
-  userId: string,
-  opts: { lang?: CommunityLang; order?: CommunityOrder; now?: Date } = {},
-): Promise<{ top: CommunityEntry[]; list: CommunityEntry[]; hasScores: boolean }> {
-  const { lang = "pt", order = "comentados", now = new Date() } = opts;
+async function communityCore(db: SupabaseClient, userId: string, now: Date) {
   const [{ data: subs }, { data: hot }] = await Promise.all([
     db.from("user_sources").select("source_id").eq("user_id", userId),
     db.from("sources").select("id").eq("category", TRENDING_CATEGORY),
   ]);
   const ids = [...new Set([...(subs ?? []).map((s) => s.source_id as string), ...(hot ?? []).map((s) => s.id as string)])];
-  if (ids.length === 0) return { top: [], list: [], hasScores: false };
+  if (ids.length === 0) return null;
 
   const rows = await communityRows(db, ids, new Date(now.getTime() - 10 * 86_400_000).toISOString(), 300);
   const states = await loadStates(db, userId);
   const topWindow = now.getTime() - TRENDING_HOURS * 3_600_000;
   // Fonte sem idioma definido (ex.: adicionada à mão) aparece em qualquer filtro.
-  const ok = (r: Row) => lang === "all" || !r.sources?.lang || r.sources.lang === lang;
+  const ok = (r: Row, lang: CommunityLang) => lang === "all" || !r.sources?.lang || r.sources.lang === lang;
 
   const scored = rows.filter((r) => r.score != null && r.score > 0 && new Date(r.published_at).getTime() >= topWindow);
   const heat = heatMap(scored.map((r) => ({ id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })));
@@ -338,19 +333,39 @@ export async function getCommunity(
     metric: /youtube/i.test(r.sources?.title ?? "") && r.summary?.includes(" · ") ? r.summary.split(" · ").slice(1).join(" · ") : metricLabel(r.sources?.title ?? "", r.score),
     heat: heat.get(r.id) ?? 0,
   });
-
-  const topRows = topCommented(
+  const topFor = (lang: CommunityLang) => topCommented(
     // YouTube mede visualização/comentário de vídeos, que não se compara com buscas ou posts: fica fora do Top 10 (aparece na lista).
-    scored.filter((r) => ok(r) && !/youtube/i.test(r.sources?.title ?? "")).map((r) => ({ r, id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })),
+    scored.filter((r) => ok(r, lang) && !/youtube/i.test(r.sources?.title ?? "")).map((r) => ({ r, id: r.id, sourceId: r.source_id, score: r.score ?? null, publishedAt: new Date(r.published_at).toISOString(), lang: r.sources?.lang ?? null })),
     heat,
   ).map((x) => x.r);
-  const topIds = new Set(topRows.map((r) => r.id));
+  return { rows, ok, make, topFor, hasScores: rows.some((r) => r.score != null) };
+}
 
-  const rest = rows.filter((r) => ok(r) && !topIds.has(r.id)).map(make);
+export async function getCommunity(
+  db: SupabaseClient,
+  userId: string,
+  opts: { lang?: CommunityLang; order?: CommunityOrder; now?: Date } = {},
+): Promise<{ top: CommunityEntry[]; list: CommunityEntry[]; hasScores: boolean }> {
+  const { lang = "pt", order = "comentados", now = new Date() } = opts;
+  const core = await communityCore(db, userId, now);
+  if (!core) return { top: [], list: [], hasScores: false };
+  const topRows = core.topFor(lang);
+  const topIds = new Set(topRows.map((r) => r.id));
+  const rest = core.rows.filter((r) => core.ok(r, lang) && !topIds.has(r.id)).map(core.make);
   const list = order === "recentes"
     ? rest.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     : rest.sort((a, b) => b.heat - a.heat || b.publishedAt.localeCompare(a.publishedAt));
-  return { top: topRows.map(make), list, hasScores: rows.some((r) => r.score != null) };
+  return { top: topRows.map(core.make), list, hasScores: core.hasScores };
+}
+
+/** Comunidade para a tela trocar idioma/ordem/área no navegador: um top por idioma e a lista inteira (com o idioma da fonte), sem ordenar. */
+export type CommunityRow = CommunityEntry & { srcLang: string | null };
+export async function getCommunityAll(db: SupabaseClient, userId: string, now = new Date()): Promise<{ tops: Record<CommunityLang, CommunityEntry[]>; list: CommunityRow[]; hasScores: boolean }> {
+  const core = await communityCore(db, userId, now);
+  if (!core) return { tops: { pt: [], en: [], all: [] }, list: [], hasScores: false };
+  const tops = { pt: core.topFor("pt").map(core.make), en: core.topFor("en").map(core.make), all: core.topFor("all").map(core.make) };
+  const srcLang = new Map(core.rows.map((r) => [r.id, r.sources?.lang ?? null]));
+  return { tops, list: core.rows.map((r) => ({ ...core.make(r), srcLang: srcLang.get(r.id) ?? null })), hasScores: core.hasScores };
 }
 
 

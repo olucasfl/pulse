@@ -116,7 +116,7 @@ button, a, summary { cursor: pointer; }
   border: 1px solid var(--ln); color: var(--mu); transition: background .2s, color .2s;
 }
 .chip:hover { background: var(--sf2); }
-.chip[aria-current="true"], .chip.on { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
+.chip[aria-current="true"], .chip[aria-pressed="true"], .chip.on { background: var(--tx); color: var(--bg); border-color: var(--tx); font-weight: 600; }
 .input {
   min-height: 2.75rem; width: 100%; border-radius: .9rem; border: 1px solid var(--ln); background: var(--sf);
   padding: 0 1rem; color: var(--tx); transition: border-color .2s, box-shadow .2s;
@@ -358,3 +358,8 @@ html { scroll-behavior: smooth; }
 /* Esqueletos com o formato das telas */
 .sk-tile { aspect-ratio: 16 / 9; border-radius: 1.1rem; }
 .sk-line { height: .8rem; border-radius: .4rem; }
+
+/* Troca de aba/filtro: entrada curta do painel novo, sem esperar nada. */
+@keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.panel-in { animation: panel-in .16s ease-out; }
+@media (prefers-reduced-motion: reduce) { .panel-in { animation: none; } }

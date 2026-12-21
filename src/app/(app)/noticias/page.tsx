@@ -5,7 +5,7 @@ export const maxDuration = 60;
 export default async function NewsPage({ searchParams }: PageProps<"/noticias">) {
   const sp = await searchParams;
   return (
-    <FeedView base="/noticias" tabs={[{ key: "news", label: "Notícias" }]} kinds={["news"]} type="news" lang={typeof sp.lang === "string" ? sp.lang : "all"}
+    <FeedView tabs={[{ key: "news", label: "Notícias" }]} kinds={["news"]} type="news" lang={typeof sp.lang === "string" ? sp.lang : "all"}
       title="Notícias" sub="O que está acontecendo no Brasil e no mundo, das fontes que você ligou."
       kicker={(n) => `${n} ${n === 1 ? "notícia" : "notícias"} nos últimos dias`} empty="Nenhuma notícia com esse filtro." />
   );
