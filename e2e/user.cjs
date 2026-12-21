@@ -1,4 +1,5 @@
-const { chromium } = require("playwright");
+const { chromium, devices } = require("playwright");
+const DEVICE = process.env.DEVICE; // ex.: "iPhone 13" ou "Pixel 7" — roda o mesmo teste emulando o aparelho
 const fs = require("node:fs");
 const APP = process.env.APP || "http://localhost:3100";
 const FX = process.env.FX || "http://localhost:4010";
@@ -12,12 +13,17 @@ const step = async (name, fn) => {
 (async () => {
   const browser = await chromium.launch();
   const email = `u${Date.now()}@teste.dev`;
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }); ctx.setDefaultTimeout(8000);
+  const ctx = await browser.newContext(DEVICE ? { ...devices[DEVICE] } : { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 }); ctx.setDefaultTimeout(8000);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
 
+  await step("health responde ok", async () => {
+    const r = await ctx.request.get(APP + "/api/health");
+    const j = await r.json();
+    if (!r.ok() || j.status !== "ok") throw new Error(JSON.stringify(j));
+  });
   await step("redireciona anônimo p/ login", async () => {
     await page.goto(APP + "/"); await page.waitForURL(/\/login/);
   });
@@ -29,7 +35,7 @@ const step = async (name, fn) => {
     await page.waitForURL((u) => !/signup|login/.test(u.pathname), { timeout: 15000 });
   });
   await step("início vazio mostra atualização automática e depois conteúdo", async () => {
-    await page.waitForSelector("text=/Feed|Início/", { timeout: 10000 });
+    await page.getByText(/Boa (dia|tarde|noite)/i).first().waitFor({ timeout: 10000 });
     await page.screenshot({ path: `${OUT}/01-inicio-inicial.png` });
   });
   await step("adiciona fontes pela UI (RSS, podcast, YouTube, site com feed)", async () => {

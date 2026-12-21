@@ -41,7 +41,7 @@ Passo a passo completo em **[DEPLOY.md](DEPLOY.md)** (Supabase, Vercel, Telegram
 
 - `npm test`: feeds, ranking, banco/RLS, MCP, Telegram.
 - `npm run typecheck` · `npm run lint`.
-- `npm run e2e`: abre o app de verdade num navegador e percorre o caminho de um usuário (cadastro, fontes, atualizar, feed, filtro, 👍/salvar, player, trilha, token MCP + chamada real, sair/entrar, isolamento entre contas, visitante, celular). Precisa do app rodando em `:3100` (`npm run build && npx next start -p 3100`) e do Playwright instalado.
+- `npm run e2e`: abre o app de verdade num navegador e percorre o caminho de um usuário (cadastro, fontes, atualizar, feed, filtro, 👍/salvar, player, trilha, token MCP + chamada real, sair/entrar, isolamento entre contas, visitante, celular). Para testar emulando celular: `DEVICE="iPhone 13" npm run e2e` (ou `"Pixel 7"`). `GET /api/health` diz se o deploy está completo. Precisa do app rodando em `:3100` (`npm run build && npx next start -p 3100`) e do Playwright instalado.
 
 ## Estrutura
 

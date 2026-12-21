@@ -61,3 +61,7 @@ Só se quiser coletar mais de uma vez por dia. Em render.com, *New > Blueprint*,
 - [ ] Biblioteca > Preparar para voo; desligar a internet e abrir a Biblioteca.
 - [ ] Conta > gerar um acesso e testar no Cursor.
 - [ ] (Telegram) vincular e mandar `/briefing`.
+
+## Diagnóstico rápido
+
+Abra `https://SEU-APP.vercel.app/api/health`. Se aparecer `"status": "ok"`, as variáveis e o banco estão certos. Se aparecer `"atenção"`, a lista `problemas` diz o que falta (só nomes de variáveis, nunca valores).
