@@ -27,7 +27,9 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub?
   );
 }
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: PageProps<"/account">) {
+  const sp = await searchParams;
+  const aba = sp.aba === "aprendeu" || sp.aba === "conectar" ? sp.aba : "perfil";
   const db = await createClient();
   const { data: auth } = await db.auth.getUser();
   const user = auth.user!;
@@ -47,10 +49,10 @@ export default async function AccountPage() {
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
   const linked = link?.chat_id != null;
-  const SECTIONS = [["interesses", "Interesses"], ["telegram", "Telegram"], ["mcp", "Assistentes"], ["apps", "Apps conectados"]] as const;
+  const TABS = [["perfil", "Perfil e assuntos"], ["aprendeu", "O que o Pulse aprendeu"], ["conectar", "Conectar"]] as const;
 
   return (
-    <main className="mx-auto max-w-5xl">
+    <main className="mx-auto max-w-5xl pt-2">
       <PageHeader kicker="Sua conta" title={name ? `Olá, ${name}.` : "Olá."} sub={user.is_anonymous ? "Você está entrando sem conta. Crie uma para não perder o que salvou." : user.email} />
 
       <div className="rise mt-6 flex flex-wrap items-center gap-4 rounded-3xl bg-sf2 p-5" style={{ "--d": 3 } as React.CSSProperties}>
@@ -64,13 +66,13 @@ export default async function AccountPage() {
         {user.is_anonymous && <div className="w-full"><UpgradeForm /></div>}
       </div>
 
-      <div className="mt-14 grid gap-10 md:grid-cols-[12rem_minmax(0,1fr)]">
-        <nav aria-label="Seções da conta" className="flex gap-1 overflow-x-auto md:sticky md:top-8 md:flex-col md:self-start">
-          {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="chip md:rounded-xl md:border-0">{label}</a>)}
-        </nav>
+      <nav aria-label="Seções da conta" className="tabs mt-8">
+        {TABS.map(([id, label]) => <Link key={id} href={id === "perfil" ? "/account" : `/account?aba=${id}`} aria-current={aba === id ? "page" : undefined} className="tab">{label}</Link>)}
+      </nav>
 
-        <div className="grid min-w-0 gap-16">
-          <section id="interesses" aria-labelledby="perfil" className="scroll-mt-8">
+      <div className="mt-8">
+        <div className="grid min-w-0 gap-14">
+          {aba === "perfil" && <section id="interesses" aria-labelledby="perfil" className="scroll-mt-8">
             <h2 id="perfil" className="text-2xl font-bold tracking-tight md:text-3xl">Seu perfil de interesses</h2>
             <p className="mt-2 max-w-xl text-mu">
               {prefs.answers
@@ -99,8 +101,11 @@ export default async function AccountPage() {
               )}
             </div>
 
-            <div className="mt-10" aria-labelledby="aprendeu">
-              <h3 id="aprendeu" className="text-xl font-bold tracking-tight">O que o Pulse aprendeu</h3>
+          </section>}
+
+          {aba === "aprendeu" && <section aria-labelledby="aprendeu-t">
+            <div aria-labelledby="aprendeu">
+              <h2 id="aprendeu-t" className="text-2xl font-bold tracking-tight md:text-3xl">O que o Pulse aprendeu</h2>
               <p className="mb-4 mt-1 max-w-xl text-mu">Além do que você escolheu, o Pulse observa o que você abre, assiste, curte e salva nos últimos 60 dias e sobe conteúdo parecido, de outras fontes também. Reserva cerca de 15% da frente para coisas fora do seu perfil, evita repetir a mesma fonte e ajusta aos poucos o peso de recência, de fonte e de duração. Nada some por causa disso: só muda a ordem.</p>
               {profile.signals === 0 ? (
                 <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Ainda não aprendeu nada. Assista, ouça ou curta alguns itens e isto passa a aparecer aqui.</p>
@@ -121,8 +126,9 @@ export default async function AccountPage() {
                 <p className="mt-2 max-w-xl text-xs text-mu">Apaga o seu histórico de itens abertos, o progresso de vídeos e podcasts e os pesos aprendidos (o &quot;Continue de onde parou&quot; e o Histórico da Biblioteca também zeram). Não apaga curtidas, &quot;não quero ver&quot; nem itens salvos, que continuam influenciando; para tirar esses, remova a avaliação ou o salvo de cada item.</p>
               </form>
             </div>
-          </section>
+          </section>}
 
+          {aba === "conectar" && <>
           <Section id="telegram" title="Briefing no Telegram" sub="Receba o resumo do dia toda manhã e avalie ou salve sem sair da conversa.">
             {!bot ? (
               <p className="rounded-2xl border border-dashed border-ln p-5 text-sm text-mu">Indisponível: o bot do Telegram não está configurado neste servidor.</p>
@@ -180,6 +186,7 @@ export default async function AccountPage() {
               )}
             </div>
           </section>
+          </>}
         </div>
       </div>
     </main>
