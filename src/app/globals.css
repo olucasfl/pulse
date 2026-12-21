@@ -420,3 +420,40 @@ html { scroll-behavior: smooth; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .panel-in { animation: panel-in .16s ease-out; }
 @media (prefers-reduced-motion: reduce) { .panel-in { animation: none; } }
+
+/* Player em modo teatro: escuro e imersivo mesmo no tema claro */
+.theater {
+  color-scheme: dark;
+  --bg: #0d0c0a; --bg2: #181614; --bg3: #14120f; --sf: #181614; --sf2: rgb(255 255 255 / .09);
+  --ln: rgb(255 255 255 / .16); --tx: #f4f0e7; --mu: #b4ae9f; --ac: #ff7358; --ac2: #ff7358;
+  color: var(--tx);
+}
+.paper {
+  color-scheme: light;
+  --bg: #f6f3ec; --bg2: #ffffff; --bg3: #ece7da; --sf: #ffffff; --sf2: #efebe1;
+  --ln: #e2dccd; --tx: #17150f; --mu: #5f5a4c; --ac: #d33a1f; --ac2: #d33a1f;
+  color: var(--tx);
+}
+.theater-in { animation: theater-in .34s var(--e1) both; }
+@keyframes theater-in { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+.scrub { appearance: none; -webkit-appearance: none; height: 1.25rem; background: transparent; cursor: pointer; }
+.scrub::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--tx) var(--p, 0%), var(--ln) var(--p, 0%)); }
+.scrub::-moz-range-track { height: 4px; border-radius: 4px; background: var(--ln); }
+.scrub::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--tx); }
+.scrub::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--tx); border: 0; transition: transform .15s; }
+.scrub::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--tx); border: 0; }
+.scrub:hover::-webkit-slider-thumb { transform: scale(1.25); }
+.scrub:focus-visible { outline: 2px solid var(--ac2); outline-offset: 2px; border-radius: 4px; }
+.scrub:disabled { opacity: .4; cursor: default; }
+
+/* Mini-player encaixável: margens seguras (barra de baixo no celular, trilho lateral no desktop) */
+.mini-dock { --sl: 12px; --sr: 12px; --sb: 96px; --st: 12px; position: fixed; z-index: 30; width: min(var(--mw, 384px), calc(100vw - var(--sl) - var(--sr))); touch-action: none; }
+@media (min-width: 768px) { .mini-dock { --sl: 104px; --sr: 16px; --sb: 16px; --st: 16px; } }
+.mini-dock[data-a="tl"] { left: var(--sl); top: calc(var(--st) + env(safe-area-inset-top, 0px)); }
+.mini-dock[data-a="tr"] { right: var(--sr); top: calc(var(--st) + env(safe-area-inset-top, 0px)); }
+.mini-dock[data-a="bl"] { left: var(--sl); bottom: var(--sb); }
+.mini-dock[data-a="br"] { right: var(--sr); bottom: var(--sb); }
+.mini-dock[data-a="bc"] { left: calc(var(--sl) + (100vw - var(--sl) - var(--sr) - min(var(--mw, 384px), 100vw - var(--sl) - var(--sr))) / 2); bottom: var(--sb); }
+.mini-dock.pip-hidden { opacity: 0; pointer-events: none; }
+.mini-dock.dragging { cursor: grabbing; user-select: none; }
+.mini-card { animation: slide-up .4s var(--e1) both; }

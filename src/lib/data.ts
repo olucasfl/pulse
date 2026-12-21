@@ -18,7 +18,7 @@ const TRENDING_CATEGORY = "Em alta";
 const TRENDING_HOURS = 36;
 const TRENDING_TOTAL = 12;
 
-interface Row {
+export interface Row {
   id: string;
   source_id: string;
   kind: FeedEntry["kind"];
@@ -33,7 +33,7 @@ interface Row {
   sources: { title: string; lang: "pt" | "en" | null; category?: string | null } | null;
 }
 
-function toEntry(r: Row, st?: ItemState): FeedEntry {
+export function toEntry(r: Row, st?: ItemState): FeedEntry {
   return {
     id: r.id,
     sourceId: r.source_id,
@@ -56,9 +56,9 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
   };
 }
 
-const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title, lang, category)";
+export const COLUMNS = "id, source_id, kind, title, url, summary, image_url, media_url, embed_id, duration_sec, published_at, sources(title, lang, category)";
 
-async function loadStates(db: SupabaseClient, userId: string): Promise<Map<string, ItemState>> {
+export async function loadStates(db: SupabaseClient, userId: string): Promise<Map<string, ItemState>> {
   const { data } = await db.from("interactions").select("item_id, liked, saved, progress_pct").eq("user_id", userId);
   return new Map(
     (data ?? []).map((r) => [r.item_id as string, { liked: r.liked as -1 | 0 | 1, saved: r.saved as boolean, progressPct: r.progress_pct as number }]),
