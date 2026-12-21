@@ -4,6 +4,7 @@ import { backfillCovers } from "@/lib/ingest/run";
 import { FeedBody } from "@/components/feed-body";
 import { PageHeader } from "@/components/page-header";
 import { getRankedFeed } from "@/lib/data";
+import { loadThemes } from "@/lib/themes-server";
 import { createClient } from "@/lib/supabase/server";
 import type { FeedEntry } from "@/lib/types";
 
@@ -17,8 +18,10 @@ const LANGS: Tab[] = [
 ];
 
 /** Lista de itens com abas por tipo e filtro de idioma. Usada por /feed, /noticias e /assistir. */
-export async function FeedView({ tabs, kinds, title, sub, kicker, type, lang, empty, before, hideIds }: {
+export async function FeedView({ tema = "", tabs, kinds, title, sub, kicker, type, lang, empty, before, hideIds }: {
   tabs: Tab[];
+  /** Temas selecionados na URL (?tema=a,b). */
+  tema?: string;
   /** Quais tipos entram nesta página. */
   kinds: FeedEntry["kind"][];
   title: string;
@@ -39,7 +42,8 @@ export async function FeedView({ tabs, kinds, title, sub, kicker, type, lang, em
 
   const db = await createClient();
   const { data } = await db.auth.getUser();
-  const all = (await getRankedFeed(db, data.user!.id)).filter((i) => kinds.includes(i.kind));
+  const [ranked, themes] = await Promise.all([getRankedFeed(db, data.user!.id), loadThemes(db, data.user!.id)]);
+  const all = ranked.filter((i) => kinds.includes(i.kind));
   const hide = hideIds ?? new Set<string>();
   const pool = all.filter((i) => !hide.has(i.id));
   const tab = tabs.some((t) => t.key === type) ? type : tabs[0].key;
@@ -50,7 +54,7 @@ export async function FeedView({ tabs, kinds, title, sub, kicker, type, lang, em
       <PageHeader kicker={kicker(all.length)} title={title} sub={sub} />
       {before}
       {/* Abas e idioma trocam no navegador, sem ir ao servidor: a lista toda já veio nesta resposta. */}
-      <FeedBody items={pool} tabs={tabs} langs={LANGS} kinds={kinds} initialType={tab} initialLang={l} empty={empty} />
+      <FeedBody items={pool} tabs={tabs} langs={LANGS} kinds={kinds} initialType={tab} initialLang={l} initialTema={tema} themes={themes} empty={empty} />
     </main>
   );
 }

@@ -81,6 +81,13 @@ const DEVICE = process.env.DEVICE;
     console.log(`${String(ms).padStart(5)} ms  ${reqs} req  ${screen} › ${label}${ms === -1 ? "  (controle não encontrado)" : ms === -2 ? "  (já ativo)" : ""}`);
   }
 
+  // Tema: cria um assunto para ter chip, depois mede o clique no chip em cada tela.
+  await page.goto(APP + "/account");
+  for (const t of ["episodio", "noticia", "discussao"]) {
+    await page.locator("#topic").fill(t);
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.waitForTimeout(1200);
+  }
   await measure("Conta", "/account", "O que o Pulse aprendeu", { expect: "Além do que você escolheu" });
   await measure("Conta", "/account", "Conectar", { expect: "Conectar" });
   await measure("Todos (/feed)", "/feed", "Vídeos");
@@ -93,6 +100,10 @@ const DEVICE = process.env.DEVICE;
   await measure("Comunidade", "/comunidade", "Inglês");
   await measure("Comunidade", "/comunidade", "Mais recentes");
   await measure("Comunidade", "/comunidade", "Todos");
+  await measure("Tema em Tudo", "/feed", "Episodio");
+  await measure("Tema em Assistir", "/assistir", "Episodio");
+  await measure("Tema em Notícias", "/noticias", "Noticia");
+  await measure("Tema em Comunidade", "/comunidade", "Discussao");
   await measure("Fontes", "/sources", "Catálogo");
   await measure("Fontes", "/sources", "Adicionar");
   await measure("Biblioteca", "/library", "Salvos");

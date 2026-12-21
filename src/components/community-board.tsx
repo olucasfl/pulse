@@ -6,6 +6,8 @@ import { CommunityCard } from "@/components/community-card";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PlayButton } from "@/components/play-button";
 import type { CommunityEntry, CommunityLang, CommunityOrder, CommunityRow } from "@/lib/data";
+import { ThemeBar, useThemeFilter } from "./theme-filter";
+import type { Theme } from "@/lib/themes";
 import { useUrlState } from "./use-url-state";
 
 const LANGS: { key: CommunityLang; label: string }[] = [
@@ -19,11 +21,12 @@ const ORDERS: { key: CommunityOrder; label: string }[] = [
 ];
 
 /** Comunidade: idioma, ordem e área trocam na hora (tudo já veio do servidor), e a URL acompanha. */
-export function CommunityBoard({ tops, list: all, hasScores, initial }: {
+export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: {
   tops: Record<CommunityLang, CommunityEntry[]>;
   list: CommunityRow[];
   hasScores: boolean;
-  initial: { lang: CommunityLang; ordem: CommunityOrder; fonte: string };
+  themes: Theme[];
+  initial: { lang: CommunityLang; ordem: CommunityOrder; fonte: string; tema: string };
 }) {
   const [v, set] = useUrlState(
     { lang: { def: "pt", allowed: LANGS.map((x) => x.key) }, ordem: { def: "comentados", allowed: ORDERS.map((x) => x.key) }, fonte: { def: "" } },
@@ -33,14 +36,16 @@ export function CommunityBoard({ tops, list: all, hasScores, initial }: {
   const order = v.ordem as CommunityOrder;
   const fonte = v.fonte;
 
-  const top = tops[lang];
+  const th = useThemeFilter(all, themes, initial.tema);
+  const top = useMemo(() => th.apply(tops[lang]), [th, tops, lang]);
   const list = useMemo(() => {
     const topIds = new Set(top.map((i) => i.id));
-    const rest = all.filter((r) => (lang === "all" || !r.srcLang || r.srcLang === lang) && !topIds.has(r.id));
+    const rest = th.apply(all.filter((r) => (lang === "all" || !r.srcLang || r.srcLang === lang) && !topIds.has(r.id)));
     return order === "recentes"
       ? rest.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
       : rest.sort((a, b) => b.heat - a.heat || b.publishedAt.localeCompare(a.publishedAt));
-  }, [all, top, lang, order]);
+  }, [all, top, lang, order, th]);
+  const themeCounts = useMemo(() => th.countsFor(all.filter((r) => lang === "all" || !r.srcLang || r.srcLang === lang)), [th, all, lang]);
 
   // Divisão por fonte: cada área com a sua contagem.
   const counts = new Map<string, number>();
@@ -96,14 +101,15 @@ export function CommunityBoard({ tops, list: all, hasScores, initial }: {
 
         {/* Centro: as conversas */}
         <section aria-labelledby="conversas" className="min-w-0 xl:order-none">
-          <h2 id="conversas" className="sect-title">{fonte || "Conversas das suas fontes"}</h2>
+          <ThemeBar themes={themes} counts={themeCounts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
+          <h2 id="conversas" className="sect-title mt-4">{fonte || "Conversas das suas fontes"}</h2>
           {shown.length > 0 ? (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {shown.map((i, n) => <CommunityCard key={i.id} item={i} delay={Math.min(n, 8)} />)}
             </div>
           ) : (
             <p className="mt-5 rounded-3xl border border-dashed border-ln p-8 text-center text-mu">
-              Nenhuma conversa com esse filtro. <Link href="/sources" className="font-semibold text-tx underline underline-offset-4">Ajustar minhas fontes</Link>.
+              {th.selected.length ? "Nada desse tema por aqui ainda. " : "Nenhuma conversa com esse filtro. "}<Link href="/sources" className="font-semibold text-tx underline underline-offset-4">Ajustar minhas fontes</Link>.
             </p>
           )}
         </section>

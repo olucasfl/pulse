@@ -22,7 +22,7 @@ function read<S extends Spec>(spec: S, search: string, fallback: Values<S>): Val
  * mas troca na hora: o clique só atualiza o estado do React e a barra de endereço, sem pedir nada ao servidor.
  * `initial` vem do servidor (searchParams), então a primeira pintura já bate.
  */
-export function useUrlState<S extends Spec>(spec: S, initial: Values<S>): [Values<S>, (patch: Partial<Values<S>>) => void] {
+export function useUrlState<S extends Spec>(spec: S, initial: Values<S>): [Values<S>, (patch: Partial<Values<S>>, opts?: { replace?: boolean }) => void] {
   const [state, setState] = useState<Values<S>>(initial);
   const specRef = useRef(spec);
   const initRef = useRef(initial);
@@ -33,14 +33,15 @@ export function useUrlState<S extends Spec>(spec: S, initial: Values<S>): [Value
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  const set = useCallback((patch: Partial<Values<S>>) => {
+  const set = useCallback((patch: Partial<Values<S>>, opts?: { replace?: boolean }) => {
     setState((cur) => ({ ...cur, ...patch }));
     const q = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(patch) as [string, string][]) {
       if (v === specRef.current[k]?.def) q.delete(k); else q.set(k, v);
     }
     const s = q.toString();
-    window.history.pushState(null, "", s ? `${window.location.pathname}?${s}` : window.location.pathname);
+    const url = s ? `${window.location.pathname}?${s}` : window.location.pathname;
+    if (opts?.replace) window.history.replaceState(null, "", url); else window.history.pushState(null, "", url);
   }, []);
 
   return [state, set];

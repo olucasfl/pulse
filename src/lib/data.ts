@@ -38,6 +38,7 @@ function toEntry(r: Row, st?: ItemState): FeedEntry {
     id: r.id,
     sourceId: r.source_id,
     sourceTitle: r.sources?.title ?? "",
+    sourceCategory: r.sources?.category ?? null,
     lang: r.sources?.lang ?? null,
     kind: r.kind,
     title: r.title,

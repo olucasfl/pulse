@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
 import { Compact, Feature, Tile } from "@/components/cards";
-import { Empty } from "@/components/empty";
+import { ThemeBar, ThemeEmpty, useThemeFilter } from "@/components/theme-filter";
+import type { Theme } from "@/lib/themes";
 import { ShelfSection } from "@/components/section";
 import type { FeedEntry } from "@/lib/types";
 import { useUrlState } from "./use-url-state";
@@ -11,13 +11,15 @@ import { useUrlState } from "./use-url-state";
 export type Tab = { key: string; label: string };
 
 /** Lista com abas por tipo e filtro de idioma que trocam na hora (estado local + URL), sem pedir nada ao servidor. */
-export function FeedBody({ items: pool, tabs, langs, kinds, initialType, initialLang, empty }: {
+export function FeedBody({ items: pool, tabs, langs, kinds, initialType, initialLang, initialTema, themes, empty }: {
   items: FeedEntry[];
   tabs: Tab[];
   langs: Tab[];
   kinds: FeedEntry["kind"][];
   initialType: string;
   initialLang: string;
+  initialTema: string;
+  themes: Theme[];
   empty: string;
 }) {
   const [v, set] = useUrlState(
@@ -26,7 +28,10 @@ export function FeedBody({ items: pool, tabs, langs, kinds, initialType, initial
   );
   const tab = v.type;
   const l = v.lang;
-  const items = useMemo(() => pool.filter((i) => (tab === tabs[0].key || i.kind === tab) && (l === "all" || i.lang === l)), [pool, tab, l, tabs]);
+  const th = useThemeFilter(pool, themes, initialTema);
+  const scope = useMemo(() => pool.filter((i) => (tab === tabs[0].key || i.kind === tab) && (l === "all" || i.lang === l)), [pool, tab, l, tabs]);
+  const counts = useMemo(() => th.countsFor(scope), [th, scope]);
+  const items = useMemo(() => th.apply(scope), [th, scope]);
 
   const news = kinds.length === 1 && kinds[0] === "news";
   const [lead, ...rest] = items;
@@ -49,9 +54,10 @@ export function FeedBody({ items: pool, tabs, langs, kinds, initialType, initial
           {langs.map((x) => <button key={x.key} type="button" aria-pressed={l === x.key} onClick={() => set({ lang: x.key })}>{x.label}</button>)}
         </div>
       </div>
-      <div key={`${tab}-${l}`} className="panel-in" role="tabpanel" aria-label="Itens">
+      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
+      <div key={`${tab}-${l}-${th.selected.join(",")}`} className="panel-in" role="tabpanel" aria-label="Itens">
         {items.length === 0 ? (
-          <div className="mt-8"><Empty title={empty} action={<Link href="/sources" className="btn-ghost">Ajustar minhas fontes</Link>}>Ligue mais fontes ou troque o filtro.</Empty></div>
+          <div className="mt-8"><ThemeEmpty themes={themes} selected={th.selected} empty={empty} /></div>
         ) : news ? (
           <>
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
