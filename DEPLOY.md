@@ -6,7 +6,7 @@ Tempo estimado: 20 minutos. Tudo cabe nos planos gratuitos.
 
 1. Crie um projeto em supabase.com.
 2. **SQL Editor**: rode, nesta ordem, o conteúdo de
-   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql` e `supabase/seed.sql` (o seed carrega o catálogo de ~180 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
+   `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_features.sql`, `supabase/migrations/0003_token_scope.sql`, `supabase/migrations/0004_community.sql`, `supabase/migrations/0005_oauth.sql` e `supabase/seed.sql` (o seed carrega o catálogo de ~180 fontes; rode de novo quando ele mudar). Os endereços do catálogo não foram testados contra a internet real, e o Reddit costuma bloquear IPs de nuvem (Vercel); em casa funciona. X/Twitter não tem feed público: só com RSSHub/Nitter próprio.
 3. **Project Settings > API**: anote a *Project URL*, a chave *anon* e a *service_role* (esta é secreta).
 4. **Authentication > URL Configuration**: em *Site URL* coloque o endereço do Vercel (passo 2) e adicione-o em *Redirect URLs*.
 5. **Authentication > Providers > Email**: deixe "Confirm email" ligado em produção.
@@ -65,3 +65,7 @@ Só se quiser coletar mais de uma vez por dia. Em render.com, *New > Blueprint*,
 ## Diagnóstico rápido
 
 Abra `https://SEU-APP.vercel.app/api/health`. Se aparecer `"status": "ok"`, as variáveis e o banco estão certos. Se aparecer `"atenção"`, a lista `problemas` diz o que falta (só nomes de variáveis, nunca valores).
+
+## MCP por OAuth (opcional)
+
+Clientes MCP (por exemplo o Claude) podem se conectar só com a URL `https://SEU-DOMINIO/api/mcp`: o cliente descobre o servidor de autorização em `/.well-known/oauth-protected-resource`, se registra sozinho, e o usuário entra na conta e autoriza em `/oauth/authorize`. Não é preciso colar token. Exige a migração `0005_oauth.sql` e `SUPABASE_SERVICE_ROLE_KEY`. Defina `NEXT_PUBLIC_SITE_URL` com o endereço público (https) para os metadados saírem corretos atrás de proxy. O código pessoal `pulse_` continua funcionando. Revogação: Conta, Apps conectados.

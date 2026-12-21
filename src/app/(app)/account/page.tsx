@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
+import { revokeOAuthApp } from "@/lib/oauth-actions";
 import { createClient } from "@/lib/supabase/server";
 import { TokenForm } from "@/components/token-form";
 import { UpgradeForm } from "@/components/upgrade-form";
@@ -11,10 +12,13 @@ export default async function AccountPage() {
   const db = await createClient();
   const { data: auth } = await db.auth.getUser();
   const user = auth.user!;
-  const [{ data: link }, { data: tokens }] = await Promise.all([
+  const [{ data: link }, { data: tokens }, { data: apps }, { data: clients }] = await Promise.all([
     db.from("telegram_links").select("link_code, chat_id, daily").eq("user_id", user.id).maybeSingle(),
     db.from("api_tokens").select("id, name, scope, created_at, last_used_at").order("created_at", { ascending: false }),
+    db.from("oauth_tokens").select("id, client_id, scope, created_at, last_used_at").eq("user_id", user.id).order("created_at", { ascending: false }),
+    db.from("oauth_clients").select("client_id, client_name"),
   ]);
+  const clientName = new Map((clients ?? []).map((c) => [c.client_id as string, c.client_name as string]));
 
   const h = await headers();
   const origin = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
@@ -57,7 +61,7 @@ export default async function AccountPage() {
       <section className={card}>
         <h2 className="font-semibold">Assistentes de IA (MCP)</h2>
         <p className="mb-3 mt-1 text-sm text-mu">
-          Opcional. O Pulse já funciona sozinho. Se quiser, conecte um assistente para conversar com o seu briefing e a sua biblioteca. Hoje funciona com clientes que aceitam um código de acesso, como o Cursor e o Claude Code. Claude.ai, ChatGPT e Meta AI pedem login por OAuth, que ainda não está pronto.
+          Opcional. O Pulse já funciona sozinho. Se quiser, conecte um assistente para conversar com o seu briefing e a sua biblioteca. Clientes como o Claude se conectam só com o endereço abaixo: você entra na sua conta e autoriza, sem colar código. Quem preferir pode criar um código de acesso manual.
         </p>
         <p className="mb-2 font-mono text-xs text-mu">Endereço do servidor: {origin}/api/mcp</p>
         <TokenForm serverUrl={`${origin}/api/mcp`} />
@@ -72,6 +76,29 @@ export default async function AccountPage() {
                 <form action={revokeApiToken.bind(null, t.id as string)}><button className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className={card} aria-labelledby="apps-conectados">
+        <h2 id="apps-conectados" className="font-semibold">Apps conectados</h2>
+        <p className="mb-1 mt-1 text-sm text-mu">Aplicativos que você autorizou por login. Revogar corta o acesso na hora.</p>
+        {(apps ?? []).length === 0 ? (
+          <p className="text-sm text-mu">Nenhum app conectado.</p>
+        ) : (
+          <ul className="divide-y divide-ln">
+            {apps!.map((a) => {
+              const name = clientName.get(a.client_id as string) ?? "Aplicativo";
+              return (
+                <li key={a.id as string} className="flex items-center gap-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{name}</p>
+                    <p className="text-xs text-mu">{a.scope === "write" ? "ler e salvar/avaliar" : "só leitura"} · conectado em {new Date(a.created_at as string).toLocaleDateString("pt-BR")}</p>
+                  </div>
+                  <form action={revokeOAuthApp.bind(null, a.id as string)}><button aria-label={`Revogar acesso de ${name}`} className="min-h-11 rounded-xl px-3 text-sm text-mu hover:bg-sf2">Revogar</button></form>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

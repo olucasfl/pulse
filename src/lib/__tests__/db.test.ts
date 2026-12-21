@@ -105,4 +105,19 @@ describe("esquema e RLS", () => {
     const seenByB = (await as(B, () => db.query(`select * from public.telegram_links`))) as { rows: unknown[] };
     expect(seenByB.rows).toHaveLength(0);
   });
+
+  it("oauth_tokens: cada um vê e revoga só os seus; códigos ficam inacessíveis", async () => {
+    await db.exec(`insert into public.oauth_clients (client_id, client_name, redirect_uris) values ('c1','App','{https://a.example/cb}')`);
+    await db.exec(`insert into public.oauth_tokens (id, user_id, client_id, access_hash, refresh_hash, scope, access_expires_at, refresh_expires_at) values
+      ('aaaaaaaa-0000-0000-0000-0000000000a1','${A}','c1','ha','ra','read', now(), now()),
+      ('bbbbbbbb-0000-0000-0000-0000000000b1','${B}','c1','hb','rb','read', now(), now())`);
+    const seen = (await as(A, () => db.query<{ id: string }>(`select id from public.oauth_tokens`))) as { rows: { id: string }[] };
+    expect(seen.rows.map((r) => r.id)).toEqual(["aaaaaaaa-0000-0000-0000-0000000000a1"]);
+    await as(A, () => db.exec(`delete from public.oauth_tokens where id = 'bbbbbbbb-0000-0000-0000-0000000000b1'`));
+    expect(Number((await db.query<{ n: string }>(`select count(*) n from public.oauth_tokens`)).rows[0].n)).toBe(2);
+    await as(A, () => db.exec(`delete from public.oauth_tokens where id = 'aaaaaaaa-0000-0000-0000-0000000000a1'`));
+    expect(Number((await db.query<{ n: string }>(`select count(*) n from public.oauth_tokens`)).rows[0].n)).toBe(1);
+    const codes = (await as(A, () => db.query(`select * from public.oauth_codes`))) as { rows: unknown[] };
+    expect(codes.rows).toHaveLength(0);
+  });
 });

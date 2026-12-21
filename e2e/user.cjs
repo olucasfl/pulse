@@ -184,6 +184,89 @@ const step = async (name, fn) => {
     const feed = await call("tools/call", { name: "get_feed", arguments: { limit: 3 } });
     if (!JSON.stringify(feed).includes("Notícia") && !JSON.stringify(feed).includes("Vídeo") && !JSON.stringify(feed).includes("Episódio")) throw new Error("get_feed vazio: " + JSON.stringify(feed).slice(0, 200));
   });
+  await step("OAuth: registro, consentimento, PKCE, MCP, refresh, rejeições e revogação", async () => {
+    const crypto = require("node:crypto");
+    const REDIR = "http://localhost:9/callback";
+    const post = (path, data, form) => ctx.request.post(APP + path, form ? { form: data } : { data });
+    const meta = await (await ctx.request.get(APP + "/.well-known/oauth-authorization-server")).json();
+    if (!meta.registration_endpoint || !meta.code_challenge_methods_supported.includes("S256")) throw new Error("metadados OAuth incompletos");
+    const bad = await post("/api/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" });
+    if (bad.status() !== 401 || !/resource_metadata/.test(bad.headers()["www-authenticate"] || "")) throw new Error("401 sem dica de descoberta");
+
+    const reg = await post("/api/oauth/register", { client_name: "Cliente E2E", redirect_uris: [REDIR] });
+    if (reg.status() !== 201) throw new Error("registro falhou " + reg.status());
+    const { client_id } = await reg.json();
+    if ((await post("/api/oauth/register", { client_name: "x", redirect_uris: ["http://evil.example/cb"] })).status() !== 400) throw new Error("aceitou redirect http fora do loopback");
+
+    const authz = async (extra = {}) => {
+      const verifier = crypto.randomBytes(32).toString("base64url");
+      const q = new URLSearchParams({ client_id, redirect_uri: REDIR, response_type: "code", code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256", state: "st-123", scope: "mcp:read", ...extra });
+      return { verifier, url: APP + "/oauth/authorize?" + q };
+    };
+    // redirect_uri não registrado: erro na tela, sem redirecionar
+    const evil = await authz({ redirect_uri: "http://localhost:9/outro" });
+    await page.goto(evil.url);
+    await page.getByText("Não foi possível autorizar").waitFor();
+
+    // consentimento: o cabeçalho anti-iframe vem junto
+    const a = await authz();
+    const hdr = (await ctx.request.get(a.url)).headers();
+    if (!/frame-ancestors 'none'/.test(hdr["content-security-policy"] || "") || hdr["x-frame-options"] !== "DENY") throw new Error("faltam cabeçalhos anti-iframe");
+    await page.route("http://localhost:9/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
+    await page.goto(a.url);
+    await page.getByText("Cliente E2E quer acessar o seu Pulse").waitFor();
+    await page.screenshot({ path: `${OUT}/09-oauth-consent.png` });
+    await page.getByRole("button", { name: "Permitir" }).click();
+    await page.waitForURL(/localhost:9\/callback/);
+    const cb = new URL(page.url());
+    const code = cb.searchParams.get("code");
+    if (!code || cb.searchParams.get("state") !== "st-123") throw new Error("callback sem code/state: " + page.url());
+
+    const exch = (p) => post("/api/oauth/token", { grant_type: "authorization_code", client_id, redirect_uri: REDIR, ...p }, true);
+    if ((await exch({ code, code_verifier: crypto.randomBytes(32).toString("base64url") })).status() !== 400) throw new Error("aceitou verificador errado");
+    if ((await exch({ code, code_verifier: a.verifier, redirect_uri: "http://localhost:9/outro" })).status() !== 400) throw new Error("aceitou redirect_uri diferente");
+    const ok = await exch({ code, code_verifier: a.verifier });
+    if (!ok.ok()) throw new Error("troca falhou " + (await ok.text()));
+    const tok = await ok.json();
+    if (!tok.access_token.startsWith("pulse_at_") || !tok.refresh_token) throw new Error("token inesperado");
+
+    const rpc = async (access, method = "tools/list") => (await ctx.request.post(APP + "/api/mcp", { headers: { authorization: "Bearer " + access, "content-type": "application/json", accept: "application/json" }, data: { jsonrpc: "2.0", id: 1, method } }));
+    const list = await rpc(tok.access_token);
+    if (!list.ok() || !(await list.json()).result.tools.length) throw new Error("MCP com token OAuth falhou");
+
+    // aparece em Conta
+    await page.goto(APP + "/account");
+    await page.getByRole("heading", { name: "Apps conectados" }).waitFor();
+    await page.getByText("Cliente E2E").first().waitFor();
+    await page.screenshot({ path: `${OUT}/10-apps-conectados.png`, fullPage: true });
+
+    // refresh rotaciona
+    const rf = await post("/api/oauth/token", { grant_type: "refresh_token", client_id, refresh_token: tok.refresh_token }, true);
+    if (!rf.ok()) throw new Error("refresh falhou");
+    const tok2 = await rf.json();
+    if (tok2.access_token === tok.access_token || tok2.refresh_token === tok.refresh_token) throw new Error("refresh não rotacionou");
+    if ((await rpc(tok.access_token)).status() !== 401) throw new Error("access antigo continua valendo");
+    if ((await post("/api/oauth/token", { grant_type: "refresh_token", client_id, refresh_token: tok.refresh_token }, true)).status() !== 400) throw new Error("refresh antigo reutilizável");
+    if (!(await rpc(tok2.access_token)).ok()) throw new Error("novo access não funciona");
+
+    // reutilizar o código é recusado (e derruba o que ele gerou)
+    if ((await exch({ code, code_verifier: a.verifier })).status() !== 400) throw new Error("código reutilizável");
+    if ((await rpc(tok2.access_token)).status() !== 401) throw new Error("reuso do código não revogou os tokens");
+
+    // novo ciclo, revogação pela interface
+    const b = await authz();
+    await page.goto(b.url);
+    await page.getByRole("button", { name: "Permitir" }).click();
+    await page.waitForURL(/localhost:9\/callback/);
+    const t3 = await (await exch({ code: new URL(page.url()).searchParams.get("code"), code_verifier: b.verifier })).json();
+    if (!(await rpc(t3.access_token)).ok()) throw new Error("segundo token não funciona");
+    await page.goto(APP + "/account");
+    await page.getByRole("button", { name: "Revogar acesso de Cliente E2E" }).click();
+    await page.getByText("Nenhum app conectado.").waitFor();
+    if ((await rpc(t3.access_token)).status() !== 401) throw new Error("token revogado ainda vale");
+    if ((await post("/api/oauth/token", { grant_type: "refresh_token", client_id, refresh_token: t3.refresh_token }, true)).status() !== 400) throw new Error("refresh revogado ainda vale");
+    await page.unroute("http://localhost:9/**");
+  });
   await step("sair e entrar de novo", async () => {
     await page.goto(APP + "/account");
     await page.getByRole("button", { name: /sair/i }).first().click();

@@ -6,6 +6,8 @@ import { hashToken, TOKEN_PREFIX } from "@/lib/tokens";
 import { AT_PREFIX, bearerChallenge, CORS, siteOrigin } from "@/lib/oauth";
 import { clientIp, limited } from "@/lib/ratelimit";
 
+type TokenRow = { id: string; user_id: string; scope: string };
+
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: CORS });
 
 const tooMany = () => NextResponse.json({ error: "too_many_requests" }, { status: 429, headers: { "Retry-After": "60", ...CORS } });
@@ -23,17 +25,17 @@ export async function POST(request: NextRequest) {
     return unauthorized();
   }
   const db = createAdminClient();
-  let row: { id: string; user_id: string; scope: string } | null = null;
+  let row: TokenRow | null = null;
   let oauth = false;
   if (token.startsWith(AT_PREFIX)) {
     const { data } = await db.from("oauth_tokens").select("id, user_id, scope, access_expires_at").eq("access_hash", hashToken(token)).maybeSingle();
     if (data && new Date(data.access_expires_at as string).getTime() > Date.now()) {
-      row = data as unknown as typeof row;
+      row = data as unknown as TokenRow | null;
       oauth = true;
     }
   } else {
     const { data } = await db.from("api_tokens").select("id, user_id, scope").eq("token_hash", hashToken(token)).maybeSingle();
-    row = data as unknown as typeof row;
+    row = data as unknown as TokenRow | null;
   }
   if (!row) {
     if (limited(`bad:${ip}`, 30)) return tooMany();

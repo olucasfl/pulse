@@ -15,7 +15,7 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 - **Trilhas**: sequências de estudo montadas com os itens salvos, com progresso.
 - **Modo avião** (PWA instalável + service worker): "Preparar para voo" guarda páginas e os podcasts salvos que a fonte deixa baixar.
 - **Telegram**: link de um toque vincula a conta; briefing diário com botões gostei/não quero ver/salvar; `/briefing`, `/parar`, `/retomar`.
-- **Assistentes de IA (MCP)**: servidor em `/api/mcp` com acesso por código pessoal (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar. Cada código tem permissão **só leitura** (padrão) ou **ler e salvar/avaliar**, e há limite de chamadas por minuto.
+- **Assistentes de IA (MCP)**: servidor em `/api/mcp`. Clientes MCP como o Claude conectam só pela URL, via OAuth 2.1 (registro dinâmico + PKCE): você entra na sua conta, escolhe só leitura ou leitura e escrita, e não cola nenhum código. Os apps conectados aparecem em Conta, onde dá para revogar. O código pessoal `pulse_` continua valendo (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar. Cada código tem permissão **só leitura** (padrão) ou **ler e salvar/avaliar**, e há limite de chamadas por minuto.
 - **Widget**: `GET /api/widget?token=…` devolve o briefing do dia em JSON para Scriptable (iOS) ou KWGT (Android). Só aceita código de leitura, porque o endereço acaba em log e print.
 
 ## Stack
@@ -62,7 +62,7 @@ src/proxy.ts         sessão e proteção de rotas
 - **Verificado aqui**: parser com feeds de exemplo; ranking; esquema, gatilho de cadastro e RLS num Postgres real em memória (PGlite); protocolo MCP; formatação do Telegram; service worker e áudio offline num Chromium; tipos, lint, build e proteção de rotas. `npm test` roda tudo isso.
 - **Não verificado** (o ambiente de desenvolvimento não alcançava): Supabase Auth de verdade (cadastro, confirmação por e-mail, login anônimo), as fontes padrão ao vivo, o player com vídeo/áudio reais, o Telegram de verdade e o MCP dentro de um cliente real. O primeiro deploy é o primeiro teste ponta a ponta; use a lista no fim do DEPLOY.md.
 - As fontes padrão (`supabase/seed.sql`) não foram verificadas; se uma falhar, a tela Fontes sinaliza e `sources.last_error` mostra o motivo.
-- **MCP**: Claude.ai, ChatGPT e Meta AI exigem login por OAuth, que **não** está implementado (só código pessoal). Cursor tem conexão de um clique.
+- **MCP**: o OAuth está coberto por testes e por um e2e que simula o cliente (registro, consentimento, PKCE, refresh, revogação), mas não foi testado com o Claude.ai de verdade: isso exige o app publicado em https. Cursor tem conexão de um clique com código pessoal.
 - Alguns podcasts não permitem download pelo navegador (CORS); para esses, o modo avião não guarda o áudio.
 - Spotify não toca no app (API restrita); use os feeds RSS dos podcasts. Reddit e X ficaram de fora.
 - O progresso de vídeo do YouTube não é salvo (o embed não expõe isso sem a API do player).
