@@ -29,14 +29,15 @@ export function matchesTopic(haystackNormalized: string, topic: string): boolean
 }
 
 /** Ajuste de nota de um item pelos assuntos; `blocked` tira o item do feed. */
-export function topicEffect(text: string, topics: Topic[]): { delta: number; blocked: boolean } {
+/** soft: não esconde (usado na Comunidade, onde quero ver tudo); o assunto "nunca mostrar" só rebaixa o item. */
+export function topicEffect(text: string, topics: Topic[], soft = false): { delta: number; blocked: boolean } {
   if (topics.length === 0) return { delta: 0, blocked: false };
   const h = normalize(text);
   let delta = 0;
   for (const t of topics) {
     if (!matchesTopic(h, t.topic)) continue;
-    if (t.weight === -2) return { delta: 0, blocked: true };
-    delta += 0.3 * t.weight;
+    if (t.weight === -2 && !soft) return { delta: 0, blocked: true };
+    delta += 0.3 * (t.weight === -2 ? -3 : t.weight);
   }
   return { delta: Math.max(-0.9, Math.min(0.9, delta)), blocked: false };
 }

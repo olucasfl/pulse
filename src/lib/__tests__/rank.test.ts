@@ -69,3 +69,17 @@ describe("relevância das notícias", () => {
     expect(order.indexOf("a")).toBeLessThan(order.indexOf("d"));
   });
 });
+
+describe("Comunidade mostra tudo", () => {
+  const now = new Date();
+  const mk = (id: string, kind: "news" | "community"): Candidate => ({ id, sourceId: "s" + id, kind, publishedAt: now.toISOString(), title: "t", text: "assunto proibido " + id });
+  const c = { now, states: new Map(), sourceAffinity: new Map(), daySeed: "x", topics: [{ topic: "assunto proibido", weight: -2 as const }] };
+  it("assunto -2 esconde notícia, mas só rebaixa conversa", () => {
+    const out = rank([mk("n", "news"), mk("c", "community")], c).map((i) => i.id);
+    expect(out).toEqual(["c"]);
+  });
+  it("a conversa rebaixada fica atrás de uma sem o assunto", () => {
+    const ok: Candidate = { ...mk("ok", "community"), text: "outra coisa" };
+    expect(rank([mk("c", "community"), ok], c).map((i) => i.id)).toEqual(["ok", "c"]);
+  });
+});

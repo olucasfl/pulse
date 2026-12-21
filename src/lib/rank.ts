@@ -89,7 +89,7 @@ export function score(c: Candidate, ctx: RankContext): number {
   const explore = seeded(c.id + ctx.daySeed) * 0.25; // descoberta: empurra itens fora do padrão
   const s = ctx.states.get(c.id);
   const covered = clamp(((ctx.coverage?.get(c.id) ?? 1) - 1) * 0.3, 0, 0.9); // 2 fontes +0.3, 4 ou mais +0.9
-  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? []).delta : 0);
+  let v = recency + 0.45 * affinity + explore + covered - lowSignal(c) + (c.text ? topicEffect(c.text, ctx.topics ?? [], c.kind === "community").delta : 0);
   if (s) {
     if (s.progressPct >= 100) v -= 0.7; // já concluído
     else if (s.progressPct > 0) v += 0.2; // em andamento: não é "ignorado"
@@ -102,7 +102,7 @@ export function score(c: Candidate, ctx: RankContext): number {
 export function rank<T extends Candidate>(items: T[], ctx: RankContext): T[] {
   return items
     .filter((i) => ctx.states.get(i.id)?.liked !== -1)
-    .filter((i) => !i.text || !topicEffect(i.text, ctx.topics ?? []).blocked)
+    .filter((i) => i.kind === "community" || !i.text || !topicEffect(i.text, ctx.topics ?? []).blocked) // Comunidade mostra tudo; o assunto bloqueado só desce
     .map((i) => ({ i, s: score(i, ctx) }))
     .sort((a, b) => b.s - a.s)
     .map((x) => x.i);
