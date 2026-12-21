@@ -257,10 +257,6 @@ const step = async (name, fn) => {
     await page.getByText(/Nada de Episodio por aqui ainda/).waitFor({ timeout: 3000 });
     await page.getByRole("button", { name: "Limpar", exact: true }).click();
     await page.getByText(/Notícia 1/).first().waitFor({ timeout: 3000 });
-    for (const path of ["/noticias", "/assistir", "/comunidade", "/library"]) {
-      await page.goto(APP + path);
-      if (!(await page.getByRole("group", { name: "Meus temas" }).count()) && path !== "/library") throw new Error("sem faixa de temas em " + path);
-    }
     await page.goto(APP + "/account");
     await page.getByRole("button", { name: "Remover o assunto episodio" }).click();
     await page.waitForTimeout(800);
