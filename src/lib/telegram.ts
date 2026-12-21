@@ -6,10 +6,10 @@ const API = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
 
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const ICON = { news: "📰", video: "▶️", podcast: "🎧" } as const;
+const LABEL = { news: "Notícia", video: "Vídeo", podcast: "Podcast" } as const;
 
 export function formatItem(e: FeedEntry): string {
-  const lines = [`${ICON[e.kind]} <b>${escapeHtml(e.title)}</b>`, escapeHtml(e.sourceTitle)];
+  const lines = [`<i>${LABEL[e.kind]}</i>`, `<b>${escapeHtml(e.title)}</b>`, escapeHtml(e.sourceTitle)];
   if (e.summary) lines.push("", escapeHtml(e.summary.length > 220 ? e.summary.slice(0, 219) + "…" : e.summary));
   lines.push("", `<a href="${escapeHtml(e.url)}">Abrir</a>`);
   return lines.join("\n");
@@ -17,9 +17,9 @@ export function formatItem(e: FeedEntry): string {
 
 export const itemKeyboard = (e: FeedEntry) => ({
   inline_keyboard: [[
-    { text: "👍", callback_data: `like:${e.id}` },
-    { text: "👎", callback_data: `dislike:${e.id}` },
-    { text: "🔖 Salvar", callback_data: `save:${e.id}` },
+    { text: "Gostei", callback_data: `like:${e.id}` },
+    { text: "Menos disso", callback_data: `dislike:${e.id}` },
+    { text: "Salvar", callback_data: `save:${e.id}` },
   ]],
 });
 
@@ -42,7 +42,7 @@ export async function sendBriefing(db: SupabaseClient, userId: string, chatId: n
     await tg("sendMessage", { chat_id: chatId, text: "Ainda não há itens para o seu briefing. Tente mais tarde." });
     return 0;
   }
-  await tg("sendMessage", { chat_id: chatId, text: "☀️ <b>Seu briefing de hoje</b>", parse_mode: "HTML" });
+  await tg("sendMessage", { chat_id: chatId, text: "<b>Seu briefing de hoje</b>", parse_mode: "HTML" });
   for (const e of briefing) {
     await tg("sendMessage", { chat_id: chatId, text: formatItem(e), parse_mode: "HTML", reply_markup: itemKeyboard(e), link_preview_options: { is_disabled: true } });
   }

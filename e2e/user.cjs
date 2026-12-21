@@ -29,8 +29,8 @@ const step = async (name, fn) => {
   });
   await step("cadastro", async () => {
     await page.goto(APP + "/signup");
-    await page.getByPlaceholder("E-mail").fill(email);
-    await page.getByPlaceholder(/Senha/).fill("senha-forte-123");
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("Senha", { exact: true }).fill("senha-forte-123");
     await page.getByRole("button", { name: "Criar conta" }).click();
     await page.waitForURL((u) => !/signup|login/.test(u.pathname), { timeout: 15000 });
   });
@@ -77,7 +77,7 @@ const step = async (name, fn) => {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/04-inicio.png`, fullPage: true });
   });
-  await step("👍 / salvar otimista persiste", async () => {
+  await step("gostei / salvar otimista persiste", async () => {
     await page.goto(APP + "/feed");
     const like = page.getByRole("button", { name: "Gostei" }).first();
     await like.click();
@@ -127,15 +127,15 @@ const step = async (name, fn) => {
     await page.goto(APP + "/account");
     await page.getByRole("button", { name: /sair/i }).first().click();
     await page.waitForURL(/login/);
-    await page.getByPlaceholder("E-mail").fill(email);
-    await page.getByPlaceholder(/Senha/).fill("senha-forte-123");
+    await page.getByLabel("E-mail").fill(email);
+    await page.getByLabel("Senha", { exact: true }).fill("senha-forte-123");
     await page.getByRole("button", { name: /^Entrar$/ }).click();
     await page.waitForURL((u) => !/login/.test(u.pathname), { timeout: 15000 });
   });
   await step("senha errada é recusada", async () => {
     const c2 = await browser.newContext(); const p2 = await c2.newPage();
     await p2.goto(APP + "/login");
-    await p2.getByPlaceholder("E-mail").fill(email); await p2.getByPlaceholder(/Senha/).fill("errada-errada");
+    await p2.getByLabel("E-mail").fill(email); await p2.getByLabel("Senha", { exact: true }).fill("errada-errada");
     await p2.getByRole("button", { name: /^Entrar$/ }).click(); await p2.waitForTimeout(1500);
     if (!/login/.test(p2.url())) throw new Error("entrou com senha errada");
     await c2.close();
@@ -143,7 +143,7 @@ const step = async (name, fn) => {
   await step("isolamento: outro usuário não vê trilha nem salvos", async () => {
     const c3 = await browser.newContext(); const p3 = await c3.newPage();
     await p3.goto(APP + "/signup");
-    await p3.getByPlaceholder("E-mail").fill(`o${Date.now()}@teste.dev`); await p3.getByPlaceholder(/Senha/).fill("outra-senha-123");
+    await p3.getByLabel("E-mail").fill(`o${Date.now()}@teste.dev`); await p3.getByLabel("Senha", { exact: true }).fill("outra-senha-123");
     await p3.getByRole("button", { name: "Criar conta" }).click(); await p3.waitForURL((u) => !/signup/.test(u.pathname));
     await p3.goto(APP + "/tracks");
     if ((await p3.textContent("body")).includes("Trilha de teste")) throw new Error("vazou trilha");

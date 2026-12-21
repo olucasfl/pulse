@@ -16,7 +16,7 @@ export interface ItemState {
 export interface RankContext {
   now: Date;
   states: Map<string, ItemState>;
-  /** Afinidade por fonte: soma de 👍 (+1) e 👎 (-1) dos itens dela. */
+  /** Afinidade por fonte: soma de curtidas (+1) e rejeições (-1) dos itens dela. */
   sourceAffinity: Map<string, number>;
   /** Muda por dia: a variedade muda, mas a ordem não pula a cada recarga. */
   daySeed: string;
@@ -58,7 +58,7 @@ export function score(c: Candidate, ctx: RankContext): number {
   return v;
 }
 
-/** Remove 👎 e ordena do melhor para o pior. */
+/** Remove os rejeitados e ordena do melhor para o pior. */
 export function rank<T extends Candidate>(items: T[], ctx: RankContext): T[] {
   return items
     .filter((i) => ctx.states.get(i.id)?.liked !== -1)

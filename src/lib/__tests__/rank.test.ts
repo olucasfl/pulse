@@ -12,7 +12,7 @@ const ctx = (states: [string, Partial<ItemState>][] = [], aff: [string, number][
 });
 
 describe("rank", () => {
-  it("itens com 👎 saem do ranking", () => {
+  it("itens rejeitados saem do ranking", () => {
     const out = rank([c("a", "s1", 1), c("b", "s1", 2)], ctx([["a", { liked: -1 }]]));
     expect(out.map((i) => i.id)).toEqual(["b"]);
   });

@@ -39,7 +39,7 @@ export default async function AccountPage() {
 
       <section className={card}>
         <h2 className="font-semibold">Telegram</h2>
-        <p className="mb-3 mt-1 text-sm text-mu">Receba o briefing todo dia no Telegram e dê 👍, 👎 ou salve direto na conversa.</p>
+        <p className="mb-3 mt-1 text-sm text-mu">Receba o briefing todo dia no Telegram e avalie ou salve direto na conversa.</p>
         {!bot ? (
           <p className="text-sm text-mu">Indisponível: o bot do Telegram não está configurado neste servidor.</p>
         ) : linked ? (

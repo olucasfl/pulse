@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
       if (link && itemId && ["like", "dislike", "save"].includes(action)) {
         const patch = action === "save" ? { saved: true } : { liked: action === "like" ? 1 : -1 };
         await db.from("interactions").upsert({ user_id: link.user_id, item_id: itemId, updated_at: new Date().toISOString(), ...patch }, { onConflict: "user_id,item_id" });
-        await tg("answerCallbackQuery", { callback_query_id: cq.id, text: action === "save" ? "Salvo" : action === "like" ? "Anotado 👍" : "Anotado 👎" });
+        await tg("answerCallbackQuery", { callback_query_id: cq.id, text: action === "save" ? "Salvo" : action === "like" ? "Anotado, vou mostrar mais disso" : "Anotado, vou mostrar menos disso" });
       } else {
         await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Conta não vinculada" });
       }

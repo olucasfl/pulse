@@ -13,7 +13,7 @@ export function Billboard({ item, greeting, count }: { item: FeedEntry; greeting
     <section aria-label="Destaque do dia" className="rule mt-2 grid gap-6 pt-5 md:mt-6 md:grid-cols-[1.15fr_1fr] md:gap-10 md:pt-6">
       <div className="flex flex-col justify-center gap-4 md:order-1">
         <p className="kicker"><b>{greeting}</b> · seu briefing de hoje · {count} itens</p>
-        <h1 className="text-balance text-4xl font-semibold leading-[1.04] md:text-6xl">{item.title}</h1>
+        <h1 className="text-balance text-4xl font-bold leading-[1.02] md:text-6xl">{item.title}</h1>
         {item.summary && <p className="line-clamp-3 max-w-xl text-lg text-mu">{item.summary}</p>}
         <p className="kicker">{KIND[item.kind]} · {item.sourceTitle}{d ? ` · ${d}` : ""}</p>
         <div className="mt-1 flex flex-wrap gap-2">

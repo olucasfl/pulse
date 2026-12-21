@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/fraunces/standard.css";
 
 /* Editorial: papel e tinta, uma única cor de destaque, bordas finas, sem degradê. */
 :root {
@@ -44,7 +43,7 @@
   --color-ac2: var(--ac2);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-display: var(--font-geist-sans);
 }
 
 body {
@@ -54,7 +53,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-h1, h2, .display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.015em; }
+h1, h2, .display { font-family: var(--font-display); letter-spacing: -0.03em; }
 
 button, a, summary { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
@@ -107,7 +106,7 @@ button, a, summary { cursor: pointer; }
 .card .thumb { border: 1px solid var(--ln); }
 .card .thumb img { transition: transform .5s cubic-bezier(.2,.8,.2,1); }
 .card:hover .thumb img { transform: scale(1.03); }
-.card h3 { font-family: var(--font-display); font-weight: 600; text-decoration: underline transparent 2px; text-underline-offset: 4px; transition: text-decoration-color .2s; }
+.card h3 { letter-spacing: -0.015em; font-weight: 600; text-decoration: underline transparent 2px; text-underline-offset: 4px; transition: text-decoration-color .2s; }
 .card:hover h3 { text-decoration-color: var(--ac); }
 @container (max-width: 15rem) { .card h3 { font-size: 1rem; } }
 

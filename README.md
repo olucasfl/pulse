@@ -1,6 +1,6 @@
 # Pulse
 
-Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes públicas e mostra o que importa para cada pessoa. Você marca 👍/👎/salvar, e o feed aprende. Sem chat, sem conectar conta nenhuma.
+Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes públicas e mostra o que importa para cada pessoa. Você marca gostei, não quero ver ou salva, e o feed aprende. Sem chat, sem conectar conta nenhuma.
 
 > Nome provisório. "Pulse" já é usado por outros produtos; ver a discussão antes de lançar.
 
@@ -10,10 +10,10 @@ Portal que reúne **vídeos (YouTube), podcasts e notícias** de fontes pública
 - **Coleta diária** de fontes por RSS/Atom: notícias, podcasts e canais do YouTube (feed público do canal).
 - **Início** com o briefing do dia (3 notícias, 1 vídeo, 1 podcast), **Feed** com filtro por tipo, **Biblioteca** (continuar, salvos, histórico) e **Fontes** (ligar/desligar e adicionar a sua: canal do YouTube, feed RSS ou site com feed).
 - **Player** de vídeo (embed do YouTube) e podcast, com tela cheia ↔ minimizado e botão "Abrir no YouTube/site" se algo não tocar. O progresso de podcast é salvo.
-- **Ranking próprio** (`src/lib/rank.ts`): recência + afinidade por fonte + variedade diária; 👎 some; item pela metade sobe; concluído desce.
+- **Ranking próprio** (`src/lib/rank.ts`): recência + afinidade por fonte + variedade diária; item rejeitado some; item pela metade sobe; concluído desce.
 - **Trilhas**: sequências de estudo montadas com os itens salvos, com progresso.
 - **Modo avião** (PWA instalável + service worker): "Preparar para voo" guarda páginas e os podcasts salvos que a fonte deixa baixar.
-- **Telegram**: link de um toque vincula a conta; briefing diário com botões 👍/👎/salvar; `/briefing`, `/parar`, `/retomar`.
+- **Telegram**: link de um toque vincula a conta; briefing diário com botões gostei/não quero ver/salvar; `/briefing`, `/parar`, `/retomar`.
 - **Assistentes de IA (MCP)**: servidor em `/api/mcp` com acesso por código pessoal (Cursor, Claude Code e clientes que aceitam cabeçalho de autorização). Ferramentas: briefing, feed, busca, detalhes, avaliar, salvar. Cada código tem permissão **só leitura** (padrão) ou **ler e salvar/avaliar**, e há limite de chamadas por minuto.
 - **Widget**: `GET /api/widget?token=…` devolve o briefing do dia em JSON para Scriptable (iOS) ou KWGT (Android). Só aceita código de leitura, porque o endereço acaba em log e print.
 
@@ -41,7 +41,7 @@ Passo a passo completo em **[DEPLOY.md](DEPLOY.md)** (Supabase, Vercel, Telegram
 
 - `npm test`: feeds, ranking, banco/RLS, MCP, Telegram.
 - `npm run typecheck` · `npm run lint`.
-- `npm run e2e`: abre o app de verdade num navegador e percorre o caminho de um usuário (cadastro, fontes, atualizar, feed, filtro, 👍/salvar, player, trilha, token MCP + chamada real, sair/entrar, isolamento entre contas, visitante, celular). Para testar emulando celular: `DEVICE="iPhone 13" npm run e2e` (ou `"Pixel 7"`). `GET /api/health` diz se o deploy está completo. Precisa do app rodando em `:3100` (`npm run build && npx next start -p 3100`) e do Playwright instalado.
+- `npm run e2e`: abre o app de verdade num navegador e percorre o caminho de um usuário (cadastro, fontes, atualizar, feed, filtro, /salvar, player, trilha, token MCP + chamada real, sair/entrar, isolamento entre contas, visitante, celular). Para testar emulando celular: `DEVICE="iPhone 13" npm run e2e` (ou `"Pixel 7"`). `GET /api/health` diz se o deploy está completo. Precisa do app rodando em `:3100` (`npm run build && npx next start -p 3100`) e do Playwright instalado.
 
 ## Estrutura
 
@@ -49,7 +49,7 @@ Passo a passo completo em **[DEPLOY.md](DEPLOY.md)** (Supabase, Vercel, Telegram
 supabase/            esquema, RLS e fontes padrão
 src/lib/ingest/      fetch, parser RSS/Atom/YouTube, resolver de fonte, coleta
 src/lib/rank.ts      ranking e montagem do briefing
-src/lib/actions.ts   server actions (login, 👍/👎/salvar, fontes)
+src/lib/actions.ts   server actions (login, gostei/não quero ver/salvar, fontes)
 src/components/      player, cartão, navegação
 src/app/(app)/       Início, Feed, Biblioteca, Fontes
 src/app/api/cron/    endpoint de coleta

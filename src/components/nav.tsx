@@ -31,7 +31,7 @@ export function Nav({ name }: { name: string }) {
         <div className="flex items-center gap-2.5 px-3 pb-5 pt-1">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-192.png" alt="" className="size-8 rounded-lg" />
-          <span className="display text-2xl font-semibold">Pulse</span>
+          <span className="text-xl font-bold tracking-tight">Pulse</span>
         </div>
         {ITEMS.map((i) => (
           <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined}
