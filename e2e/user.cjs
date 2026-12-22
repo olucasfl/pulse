@@ -251,10 +251,16 @@ const step = async (name, fn) => {
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await page.waitForTimeout(1200);
     await page.goto(APP + "/feed");
-    const chip = page.getByRole("group", { name: "Meus temas" }).getByRole("button", { name: /^Episodio/ });
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    const panel = page.getByRole("dialog", { name: "Filtros" });
+    const chip = panel.getByRole("button", { name: /^Episodio/ });
     await chip.waitFor();
     await chip.click();
     await page.waitForURL(/tema=episodio/);
+    await page.getByRole("button", { name: "Ver resultados" }).click();
+    // O filtro ativo aparece como chip removível e o botão mostra a contagem
+    await page.getByRole("list", { name: "Filtros ativos" }).getByRole("button", { name: /Remover o filtro Episodio/ }).waitFor();
+    if (!(await page.getByRole("button", { name: /^Filtros/ }).textContent()).includes("1")) throw new Error("o botão Filtros não mostra 1 ativo");
     let body = await page.textContent("main");
     if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("tema não filtrou: " + body.slice(0, 300));
     // Abre direto pela URL já filtrado
@@ -264,11 +270,35 @@ const step = async (name, fn) => {
     // Tema + tipo: notícias com o tema de episódio fica vazio, com mensagem clara
     await page.getByRole("tab", { name: "Notícias", exact: true }).click();
     await page.getByText(/Nada de Episodio por aqui ainda/).waitFor({ timeout: 3000 });
-    await page.getByRole("button", { name: "Limpar", exact: true }).click();
+    await page.getByRole("button", { name: "Limpar tudo", exact: true }).click();
+    await page.getByText(/Notícia 1/).first().waitFor({ timeout: 3000 });
+    // Busca livre: "episod" acha os episódios sem acento, some o resto; limpar volta tudo
+    await page.getByRole("tab", { name: "Tudo", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Buscar nesta lista" }).fill("EPISOD");
+    await page.waitForURL(/q=EPISOD/);
+    body = await page.textContent("main");
+    if (!body.includes("Episódio 1") || body.includes("Notícia 1:")) throw new Error("busca não filtrou: " + body.slice(0, 200));
+    await page.getByRole("button", { name: "Limpar a busca" }).click();
     await page.getByText(/Notícia 1/).first().waitFor({ timeout: 3000 });
     await page.goto(APP + "/account");
     await page.getByRole("button", { name: "Remover o assunto episodio" }).click();
     await page.waitForTimeout(800);
+  });
+  await step("menu do perfil: cor do avatar e saída só com confirmação", async () => {
+    await page.goto(APP + "/feed");
+    await page.getByRole("button", { name: /Menu da conta/ }).click();
+    await page.getByRole("radio", { name: "Azul" }).click();
+    await page.keyboard.press("Escape");
+    const bg = await page.locator("header .rounded-full[aria-hidden]").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    if (!/47, 95, 208/.test(bg)) throw new Error("a cor do avatar não mudou: " + bg);
+    await page.getByRole("button", { name: /Menu da conta/ }).click();
+    await page.getByRole("radio", { name: "Vermelho Pulse" }).click();
+    await page.getByRole("menuitem", { name: "Sair" }).click();
+    const dlg = page.getByRole("dialog", { name: "Sair do Pulse?" });
+    await dlg.waitFor();
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+    await dlg.waitFor({ state: "hidden" });
+    if (/login/.test(page.url())) throw new Error("saiu sem confirmar");
   });
   await step("início: billboard e fileiras", async () => {
     await page.goto(APP + "/");

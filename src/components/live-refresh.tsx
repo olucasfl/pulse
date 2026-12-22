@@ -26,9 +26,10 @@ export function LiveRefresh({ everyMs = 120_000 }: { everyMs?: number }) {
   }, [router, everyMs]);
 
   return (
-    <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[.12em] text-mu" role="status">
-      <span className="live-dot" aria-hidden />
-      Ao vivo{at ? <span className="normal-case tracking-normal"> · atualizado às {at}, renova sozinho a cada {Math.round(everyMs / 60_000)} min</span> : null}
-    </p>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" role="status" title={`Atualiza sozinho a cada ${Math.round(everyMs / 60_000)} min enquanto a aba está aberta`}>
+      <span className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[.12em] text-mu"><span className="live-dot" aria-hidden />Ao vivo</span>
+      {at && <span className="text-xs text-mu">atualizado às {at}</span>}
+      <span className="sr-only">. Atualiza sozinho a cada {Math.round(everyMs / 60_000)} minutos.</span>
+    </div>
   );
 }

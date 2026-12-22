@@ -54,6 +54,8 @@ const docPip = (): DocPip | null => (typeof window !== "undefined" && "documentP
 
 const KIND_LABEL = { video: "Vídeo", podcast: "Podcast", news: "Notícia", community: "Conversa" } as const;
 
+const pipBtn = "grid size-8 flex-none place-items-center rounded-full text-white/90 transition-colors hover:bg-white/15";
+
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const [item, setItem] = useState<FeedEntry | null>(null);
   const [reading, setReading] = useState<FeedEntry | null>(null);
@@ -320,7 +322,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const api = docPip();
     if (!api || !item) return;
     try {
-      const w = await api.requestWindow(item.embedId ? { width: 480, height: 460 } : { width: 380, height: 250 });
+      const w = await api.requestWindow(item.embedId ? { width: 480, height: 270 } : { width: 380, height: 250 });
       for (const sheet of Array.from(document.styleSheets)) {
         try {
           const st = w.document.createElement("style");
@@ -613,9 +615,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      {item && pip && createPortal(
+      {item && pip && item.embedId && createPortal(
+        /* Vídeo: a janela é só o vídeo, sempre em 16:9 (encolhe até o limite do navegador, sem cortar). Controles aparecem ao passar o mouse. */
+        <div className="theater group/pip grid h-screen w-screen place-items-center overflow-hidden bg-black text-white">
+          <div className="@container relative" style={{ width: "min(100vw, calc(100vh * 16 / 9))", aspectRatio: "16 / 9" }}>
+            <div className="absolute inset-0">{videoFrame}</div>
+            <button type="button" onClick={ctl.toggle} aria-label={playing ? "Pausar" : "Tocar"} className="absolute inset-0 z-10 cursor-pointer bg-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/75 to-transparent px-3 pb-6 pt-2 opacity-0 transition-opacity group-hover/pip:opacity-100">
+              <p className="line-clamp-1 text-xs font-semibold">{item.title}</p>
+            </div>
+            <div className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pb-1.5 pt-8 transition-opacity focus-within:opacity-100 group-hover/pip:opacity-100 ${playing ? "opacity-0" : "opacity-100"}`}>
+              <Scrubber ctl={ctl} label="Posição" showTime={false} className="px-1" />
+              <div className="mt-0.5 flex items-center gap-0.5">
+                <button type="button" onClick={prev} aria-label="Anterior" className={`${pipBtn} @max-xs:hidden`}><Ico d={D.prev} size={16} /></button>
+                <button type="button" onClick={() => ctl.seekBy(-10)} aria-label="Voltar 10 segundos" className={pipBtn}><Ico d={D.back} size={18} /></button>
+                <button type="button" onClick={ctl.toggle} aria-label={playing ? "Pausar" : "Tocar"} className={`${pipBtn} !bg-white !text-black hover:!bg-white/90`}><Ico d={playing ? D.pause : D.play} fill size={16} /></button>
+                <button type="button" onClick={() => ctl.seekBy(10)} aria-label="Avançar 10 segundos" className={pipBtn}><Ico d={D.fwd} size={18} /></button>
+                {nextItem && <button type="button" onClick={playNext} aria-label="Próximo da fila" className={`${pipBtn} @max-xs:hidden`}><Ico d={D.next} size={16} /></button>}
+                <span className="ml-auto flex items-center gap-0.5">
+                  <SpeedButton ctl={ctl} className={`${pipBtn} !w-auto px-2 text-[11px] @max-sm:hidden`} />
+                  <button type="button" onClick={() => react(1)} aria-label="Gostei" aria-pressed={liked === 1} className={`${pipBtn} @max-sm:hidden`}><Ico d={D.up1} fill={liked === 1} size={16} /></button>
+                  <button type="button" onClick={toggleSave} aria-label={saved ? "Remover dos salvos" : "Salvar"} aria-pressed={saved} className={`${pipBtn} @max-sm:hidden`}><Ico d={D.save} fill={saved} size={16} /></button>
+                  <button type="button" onClick={closePip} aria-label="Voltar ao Pulse" title="Voltar ao Pulse" className={pipBtn}><Ico d={D.up} size={16} /></button>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>,
+        pip.document.body,
+      )}
+      {item && pip && !item.embedId && createPortal(
         <div className="theater flex min-h-screen flex-col gap-3 bg-bg p-3">
-          {item.embedId && <div className="aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-black">{videoFrame}</div>}
           <div className="flex items-center gap-3">
             <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-sf2 text-lg"><Art item={item} /></span>
             <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-semibold leading-tight">{item.title}</p><p className="truncate text-xs text-mu">{item.sourceTitle}</p></div>

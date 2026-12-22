@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Vídeo</title><style>html,body{margin:0;height:100%;background:#000}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe id="yt" title="Vídeo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><script>
 (function(){
   var yt=document.getElementById("yt");
-  yt.src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&start=${start}&origin="+encodeURIComponent(location.origin);
+  yt.src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&start=${start}&origin="+encodeURIComponent(location.origin);
   yt.addEventListener("load",function(){yt.contentWindow.postMessage(JSON.stringify({event:"listening",id:1,channel:"widget"}),"*");});
   window.addEventListener("message",function(e){
     if(e.source===yt.contentWindow){ if(window.parent!==window) window.parent.postMessage(e.data,location.origin); }

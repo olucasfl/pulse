@@ -86,11 +86,11 @@ export function LibraryView({ saved, history, themes = [], tema = "" }: { saved:
         {KINDS.map((k) => <button key={k.key} type="button" className="chip" aria-current={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>)}
       </div>
 
-      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
+      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} query={th.query} onQuery={th.setQuery} onClearAll={th.clearAll} />
 
       <div id="painel-lib" role="tabpanel" aria-labelledby={`lib-${tab}`} className="mt-6">
         {items.length === 0 ? (
-          th.selected.length > 0 && lists[tab].length > 0 ? <ThemeEmpty themes={themes} selected={th.selected} empty="Nada com esses filtros" /> : <Empty title={lists[tab].length === 0 ? "Nada por aqui ainda" : "Nada com esses filtros"}>{lists[tab].length === 0 ? EMPTY[tab] : "Tente outra busca ou outro tipo."}</Empty>
+          th.selected.length > 0 && lists[tab].length > 0 ? <ThemeEmpty themes={themes} selected={th.selected} query={th.query} onClearAll={th.clearAll} empty="Nada com esses filtros" /> : <Empty title={lists[tab].length === 0 ? "Nada por aqui ainda" : "Nada com esses filtros"}>{lists[tab].length === 0 ? EMPTY[tab] : "Tente outra busca ou outro tipo."}</Empty>
         ) : tab === "later" ? (
           <ol className="surface divide-y divide-ln px-2" aria-label="Fila Ver depois">
             {items.map((i, n) => (

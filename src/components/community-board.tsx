@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CommunityCard } from "@/components/community-card";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PlayButton } from "@/components/play-button";
@@ -21,6 +21,15 @@ const ORDERS: { key: CommunityOrder; label: string }[] = [
 ];
 
 /** Comunidade: idioma, ordem e área trocam na hora (tudo já veio do servidor), e a URL acompanha. */
+function AreaButton({ name, n, on, onClick }: { name: string; n: number; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} title={name} className="chip !flex !w-full min-w-0 !justify-between !gap-2 !rounded-xl !px-3.5 text-left">
+      <span className="min-w-0 truncate">{name}</span>
+      <span className="flex-none font-mono text-xs opacity-70">{n}</span>
+    </button>
+  );
+}
+
 export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: {
   tops: Record<CommunityLang, CommunityEntry[]>;
   list: CommunityRow[];
@@ -53,6 +62,7 @@ export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: 
   const areas = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const shown = fonte ? list.filter((i) => i.sourceTitle === fonte) : list;
   const topics = top.slice(0, 10);
+  const [moreTop, setMoreTop] = useState(false);
 
   return (
     <main className="mx-auto max-w-[90rem] pt-2">
@@ -76,33 +86,45 @@ export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: 
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_21rem]">
         {/* Esquerda: filtros e áreas */}
-        <aside aria-label="Filtros" className="lg:sticky lg:top-20 lg:self-start">
+        <aside aria-label="Filtros" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
           <LiveRefresh />
-          <p className="eyebrow mt-4">Idioma</p>
-          <nav aria-label="Filtrar por idioma" className="seg mt-2 !flex !w-full !flex-col !rounded-2xl [&>*]:!rounded-xl">
-            {LANGS.map((x) => <button key={x.key} type="button" aria-pressed={lang === x.key} onClick={() => set({ lang: x.key })}>{x.label}</button>)}
-          </nav>
-          <p className="eyebrow mt-5">Ordem</p>
-          <nav aria-label="Ordenar" className="seg mt-2 !flex !w-full !flex-col !rounded-2xl [&>*]:!rounded-xl">
-            {ORDERS.map((x) => <button key={x.key} type="button" aria-pressed={order === x.key} onClick={() => set({ ordem: x.key })}>{x.label}</button>)}
-          </nav>
-          {areas.length > 0 && (
-            <>
-              <p className="eyebrow mt-5">Áreas</p>
-              <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:grid lg:gap-1 lg:overflow-visible">
-                <li><button type="button" className="chip" aria-pressed={!fonte} onClick={() => set({ fonte: "" })}>Todas <span className="font-mono text-xs text-mu">{list.length}</span></button></li>
-                {areas.map(([name, n]) => (
-                  <li key={name}><button type="button" className="chip max-w-full" aria-pressed={fonte === name} onClick={() => set({ fonte: name })}><span className="truncate">{name}</span> <span className="font-mono text-xs text-mu">{n}</span></button></li>
-                ))}
-              </ul>
-            </>
-          )}
+          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-1 lg:gap-y-5">
+            <div className="col-span-2 min-w-0 lg:col-span-1">
+              <p className="eyebrow">Idioma</p>
+              <nav aria-label="Filtrar por idioma" className="seg mt-2 !grid !w-full grid-flow-col auto-cols-fr lg:!grid-flow-row lg:!rounded-2xl lg:[&>*]:!rounded-xl">
+                {LANGS.map((x) => <button key={x.key} type="button" aria-pressed={lang === x.key} onClick={() => set({ lang: x.key })}>{x.label}</button>)}
+              </nav>
+            </div>
+            <div className="col-span-2 min-w-0 lg:col-span-1">
+              <p className="eyebrow">Ordem</p>
+              <nav aria-label="Ordenar" className="seg mt-2 !grid !w-full grid-flow-col auto-cols-fr lg:!grid-flow-row lg:!rounded-2xl lg:[&>*]:!rounded-xl">
+                {ORDERS.map((x) => <button key={x.key} type="button" aria-pressed={order === x.key} onClick={() => set({ ordem: x.key })}>{x.label}</button>)}
+              </nav>
+            </div>
+            {areas.length > 0 && (
+              <div className="col-span-2 min-w-0 lg:col-span-1">
+                <p className="eyebrow">Áreas</p>
+                {/* Celular: uma lista suspensa (cabe em qualquer tela). PC: lista vertical na lateral. */}
+                <label className="mt-2 block lg:hidden">
+                  <span className="sr-only">Filtrar por área</span>
+                  <select value={fonte} onChange={(e) => set({ fonte: e.target.value })} className="input !min-h-11 !rounded-full">
+                    <option value="">Todas ({list.length})</option>
+                    {areas.map(([name, n]) => <option key={name} value={name}>{name} ({n})</option>)}
+                  </select>
+                </label>
+                <ul className="mt-2 hidden gap-1 lg:grid lg:max-h-[46vh] lg:grid-cols-[minmax(0,1fr)] lg:overflow-y-auto lg:pr-1 [&>li]:min-w-0">
+                  <li><AreaButton name="Todas" n={list.length} on={!fonte} onClick={() => set({ fonte: "" })} /></li>
+                  {areas.map(([name, n]) => <li key={name}><AreaButton name={name} n={n} on={fonte === name} onClick={() => set({ fonte: name })} /></li>)}
+                </ul>
+              </div>
+            )}
+          </div>
         </aside>
 
         {/* Centro: as conversas */}
         <section aria-labelledby="conversas" className="min-w-0 xl:order-none">
-          <ThemeBar themes={themes} counts={themeCounts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
-          <h2 id="conversas" className="sect-title mt-4">{fonte || "Conversas das suas fontes"}</h2>
+          <h2 id="conversas" className="sect-title !mt-0 break-words">{fonte || "Conversas das suas fontes"}</h2>
+          <ThemeBar themes={themes} counts={themeCounts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} query={th.query} onQuery={th.setQuery} onClearAll={th.clearAll} />
           {shown.length > 0 ? (
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {shown.map((i, n) => <CommunityCard key={i.id} item={i} delay={Math.min(n, 8)} />)}
@@ -122,7 +144,7 @@ export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: 
             {top.length > 0 ? (
               <ol className="mt-4 grid divide-y divide-ln">
                 {top.map((i, n) => (
-                  <li key={i.id} className="flex items-baseline gap-3 py-2.5">
+                  <li key={i.id} className={`flex items-baseline gap-3 py-2.5 ${n >= 5 && !moreTop ? "max-xl:hidden" : ""}`}>
                     <span className="w-6 shrink-0 font-mono text-sm font-semibold tabular-nums text-ac2" aria-hidden>{String(n + 1).padStart(2, "0")}</span>
                     <PlayButton item={i} className="min-w-0 text-left">
                       <span className="line-clamp-2 break-words text-sm font-semibold leading-snug tracking-tight">{i.title}</span>
@@ -133,6 +155,9 @@ export function CommunityBoard({ tops, list: all, hasScores, initial, themes }: 
               </ol>
             ) : (
               <p className="mt-4 text-sm text-mu">{hasScores ? "Nada com esse idioma no ranking agora. Tente Inglês ou Todos." : "O ranking aparece assim que as fontes Em alta forem coletadas. Recarregue em alguns instantes."}</p>
+            )}
+            {top.length > 5 && (
+              <button type="button" onClick={() => setMoreTop((m) => !m)} aria-expanded={moreTop} className="mt-3 text-sm font-semibold underline underline-offset-4 xl:hidden">{moreTop ? "Mostrar menos" : `Ver os ${Math.min(top.length, 10)}`}</button>
             )}
           </div>
         </aside>

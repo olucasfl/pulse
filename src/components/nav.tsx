@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
 import { useQueue } from "@/components/queue";
-import { signOut } from "@/lib/actions";
-import { clearOfflineData } from "@/lib/offline";
+import { Avatar } from "@/components/avatar";
+import { UserMenu } from "@/components/user-menu";
 
 interface Item { href: string; label: string; d: string; full?: string; mobile?: boolean }
 
@@ -49,8 +49,8 @@ export function Nav({ name }: { name: string }) {
       {pending && <div role="progressbar" aria-label="Carregando a tela" className="top-bar" />}
 
       {/* PC: trilho de ícones à esquerda */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[5.5rem] flex-col items-center gap-1 border-r border-ln bg-bg/80 py-5 backdrop-blur-xl md:flex" aria-label="Navegação principal">
-        <Link href="/" onClick={go("/")} aria-label="Pulse, início" className="mb-5 grid size-12 place-items-center rounded-2xl transition-transform duration-300 hover:scale-105"><Logo mark /></Link>
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[5.5rem] flex-col items-center gap-1 border-r border-ln bg-bg/80 py-5 backdrop-blur-xl md:flex" aria-label="Navegação principal">
+        <Link href="/" onClick={go("/")} aria-label="Pulse, início" className="mb-5 grid size-12 place-items-center rounded-2xl border border-ln bg-sf text-tx shadow-[0_6px_18px_-10px_rgb(0_0_0/.35)] transition-transform duration-300 hover:scale-105"><Logo mark /></Link>
         {ITEMS.map((i) => (
           <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined} className="rail-link">
             <Icon d={i.d} />
@@ -60,7 +60,7 @@ export function Nav({ name }: { name: string }) {
         ))}
         <div className="mt-auto grid justify-items-center gap-2">
           <Link href={ACCOUNT.href} onClick={go(ACCOUNT.href)} aria-current={active(ACCOUNT.href) ? "page" : undefined} className="rail-link">
-            <span className="grid size-8 place-items-center rounded-full bg-ac text-sm font-bold text-white" aria-hidden>{initial}</span>
+            <Avatar initial={initial} />
             <span>Conta</span>
           </Link>
         </div>
@@ -69,15 +69,13 @@ export function Nav({ name }: { name: string }) {
       {/* Topo fixo, vidro: no PC mostra onde você está; no celular, a marca e a conta */}
       <header className="topbar glass-2 border-x-0 border-t-0 md:pl-[5.5rem]">
         <div className="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 md:h-16 md:px-8">
-          <Link href="/" onClick={go("/")} className="md:hidden" aria-label="Pulse, início"><Logo className="text-xl" /></Link>
-          <p className="hidden font-semibold tracking-tight md:block" aria-hidden>{here}</p>
-          <div className="ml-auto flex items-center gap-2">
-            <p className="hidden max-w-48 truncate text-sm text-mu md:block">{name}</p>
-            <form action={signOut} onSubmit={() => void clearOfflineData()}>
-              <button className="inline-flex min-h-10 items-center rounded-full px-3 text-sm text-mu transition-colors hover:bg-sf2 hover:text-tx">Sair</button>
-            </form>
-            <Link href={ACCOUNT.href} onClick={go(ACCOUNT.href)} aria-label="Conta" className="grid size-10 place-items-center rounded-full bg-ac text-sm font-bold text-white transition-transform hover:scale-105 md:hidden">{initial}</Link>
+          <Link href="/" onClick={go("/")} className="flex-none text-tx" aria-label="Pulse, início"><Logo className="text-xl" /></Link>
+          <span aria-hidden className="hidden h-5 w-px bg-ln md:block" />
+          <div className="hidden min-w-0 items-center gap-3 md:flex" aria-hidden>
+            <p className="truncate font-semibold tracking-tight">{here}</p>
+            <svg key={pending ?? path} viewBox="0 0 64 16" className="beat h-4 w-14 flex-none text-ac" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 8h14l4-6 6 12 5-9 4 3h29" pathLength="1" /></svg>
           </div>
+          <div className="ml-auto"><UserMenu name={name} onNavigate={go} /></div>
         </div>
       </header>
 

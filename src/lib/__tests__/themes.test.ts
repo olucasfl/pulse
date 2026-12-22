@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildThemes, matchesTheme, passesThemes, themeCounts, type Theme } from "../themes";
+import { buildThemes, matchesQuery, matchesTheme, passesThemes, searchText, themeCounts, type Theme } from "../themes";
 
 const themes = buildThemes({ answers: null, topics: [{ topic: "corinthians", weight: 2 }, { topic: "typescript", weight: 1 }, { topic: "política", weight: -1 }], sourceCategories: ["Fé", "Culinária"] });
 const t = (k: string) => themes.find((x) => x.key === k) as Theme;
@@ -42,5 +42,27 @@ describe("themeCounts / passesThemes", () => {
   it("seleção é união e vazio deixa tudo passar", () => {
     expect(items.filter((i) => passesThemes(byItem.get(i.id), ["religiao", "corinthians"])).map((i) => i.id)).toEqual(["1", "2"]);
     expect(items.filter((i) => passesThemes(byItem.get(i.id), [])).length).toBe(3);
+  });
+});
+
+describe("busca livre", () => {
+  const txt = searchText({ title: "Claude Opus 5.5 estreia", summary: "Anthropic lança modelo", sourceTitle: "Estadão" });
+  it("acha por parte da palavra, sem acento e sem diferenciar maiúsculas", () => {
+    expect(matchesQuery(txt, "claude")).toBe(true);
+    expect(matchesQuery(txt, "CLAUD")).toBe(true);
+    expect(matchesQuery(txt, "estadao")).toBe(true);
+  });
+  it("todas as palavras precisam aparecer", () => {
+    expect(matchesQuery(txt, "claude anthropic")).toBe(true);
+    expect(matchesQuery(txt, "claude futebol")).toBe(false);
+  });
+  it("busca vazia passa tudo", () => expect(matchesQuery(txt, "  ")).toBe(true));
+});
+
+describe("grupos de tema", () => {
+  it("assunto da pessoa vai para Seus assuntos; categoria sem tema vira Categorias das fontes", () => {
+    expect(t("corinthians").group).toBe("assuntos");
+    expect(themes.find((x) => x.label === "Culinária")?.group).toBe("categorias");
+    expect(t("religiao").group).toBe("interesses");
   });
 });

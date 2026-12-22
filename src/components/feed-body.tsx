@@ -54,10 +54,10 @@ export function FeedBody({ items: pool, tabs, langs, kinds, initialType, initial
           {langs.map((x) => <button key={x.key} type="button" aria-pressed={l === x.key} onClick={() => set({ lang: x.key })}>{x.label}</button>)}
         </div>
       </div>
-      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} />
+      <ThemeBar themes={themes} counts={counts} selected={th.selected} onToggle={th.toggle} onClear={th.clear} query={th.query} onQuery={th.setQuery} onClearAll={th.clearAll} />
       <div key={`${tab}-${l}-${th.selected.join(",")}`} className="panel-in" role="tabpanel" aria-label="Itens">
         {items.length === 0 ? (
-          <div className="mt-8"><ThemeEmpty themes={themes} selected={th.selected} empty={empty} /></div>
+          <div className="mt-8"><ThemeEmpty themes={themes} selected={th.selected} query={th.query} onClearAll={th.clearAll} empty={empty} /></div>
         ) : news ? (
           <>
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
