@@ -335,8 +335,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       w.document.documentElement.className = document.documentElement.className;
       w.document.body.className = document.body.className;
       w.document.body.style.margin = "0";
-      w.addEventListener("pagehide", () => { setStart(Math.floor(cur.current.sec)); setPip(null); });
+      w.addEventListener("pagehide", () => { setStart(Math.floor(cur.current.sec)); setPlaying(false); setPip(null); });
       setStart(Math.floor(cur.current.sec));
+      setPlaying(false);
       setPip(w);
       setMode("mini");
     } catch { /* o navegador recusou: nada a fazer */ }
@@ -353,7 +354,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       className="size-full border-0"
     />
   ) : null;
-  const closePip = () => { setStart(Math.floor(cur.current.sec)); try { pip?.close(); } catch { /* já fechada */ } setPip(null); };
+  const closePip = () => { setStart(Math.floor(cur.current.sec)); setPlaying(false); try { pip?.close(); } catch { /* já fechada */ } setPip(null); };
 
   // ---------- arrastar e encaixar o mini ----------
   const drag = useRef<{ x: number; y: number; box: DOMRect; moved: boolean } | null>(null);
@@ -620,7 +621,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         <div className="theater group/pip grid h-screen w-screen place-items-center overflow-hidden bg-black text-white">
           <div className="@container relative" style={{ width: "min(100vw, calc(100vh * 16 / 9))", aspectRatio: "16 / 9" }}>
             <div className="absolute inset-0">{videoFrame}</div>
-            <button type="button" onClick={ctl.toggle} aria-label={playing ? "Pausar" : "Tocar"} className="absolute inset-0 z-10 cursor-pointer bg-transparent" />
+            <button type="button" onClick={ctl.toggle} aria-label={playing ? "Pausar" : "Tocar"} className={`absolute inset-0 z-10 cursor-pointer bg-transparent ${playing ? "" : "pointer-events-none"}`} />
             <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/75 to-transparent px-3 pb-6 pt-2 opacity-0 transition-opacity group-hover/pip:opacity-100">
               <p className="line-clamp-1 text-xs font-semibold">{item.title}</p>
             </div>
