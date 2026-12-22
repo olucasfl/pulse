@@ -300,6 +300,18 @@ const step = async (name, fn) => {
     await ctx.unroute(/youtube-nocookie\.com\/embed/);
     if (!got.some((m) => m.includes("playVideo"))) throw new Error("o comando não chegou ao vídeo: " + got.join(" | ").slice(0, 200));
   });
+  await step("vídeo privado: o player mostra aviso com saída em vez de tela travada", async () => {
+    // YouTube falso que responde "erro 100" (privado ou removido), como o widget real faz
+    await ctx.route(/youtube-nocookie\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<script>setTimeout(function(){parent.postMessage(JSON.stringify({event:"onError",info:100}),"*")},500)</script>ok` }));
+    await page.goto(APP + "/assistir");
+    await page.locator("button").filter({ hasText: /Vídeo 1/ }).first().click();
+    const alert = page.getByRole("alert").filter({ hasText: "Este vídeo não toca aqui" });
+    await alert.waitFor({ timeout: 6000 });
+    if (!(await alert.textContent()).includes("privado")) throw new Error("mensagem sem o motivo");
+    await alert.getByRole("link", { name: "Abrir no YouTube" }).waitFor();
+    await ctx.unroute(/youtube-nocookie\.com\/embed/);
+    await page.goto(APP + "/feed");
+  });
   await step("menu do perfil: cor do avatar e saída só com confirmação", async () => {
     await page.goto(APP + "/feed");
     await page.getByRole("button", { name: /Menu da conta/ }).click();

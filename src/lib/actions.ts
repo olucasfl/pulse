@@ -10,6 +10,28 @@ import { randomBytes } from "node:crypto";
 import { generateToken, hashToken } from "./tokens";
 import { safeNext } from "./oauth";
 import { deleteTopic, saveTopic } from "./topics";
+import { limited } from "./ratelimit";
+
+/**
+ * O player avisou que um vídeo não toca (privado, removido). Confere no YouTube (oEmbed) e, só se o YouTube
+ * confirmar que ele não está mais acessível (401, 403 ou 404), tira o item do feed. Qualquer outra resposta
+ * (ou falha de rede) mantém o item: um aviso do navegador sozinho nunca apaga nada.
+ */
+export async function reportUnplayable(itemId: string): Promise<{ removed: boolean }> {
+  const { user } = await requireUser();
+  if (limited(`unplayable:${user.id}`, 10)) return { removed: false };
+  const admin = createAdminClient();
+  const { data } = await admin.from("items").select("id, kind, embed_id").eq("id", itemId).maybeSingle<{ id: string; kind: string; embed_id: string | null }>();
+  if (!data || data.kind !== "video" || !data.embed_id || !/^[A-Za-z0-9_-]{6,20}$/.test(data.embed_id)) return { removed: false };
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${data.embed_id}`)}&format=json`, { signal: AbortSignal.timeout(6000), cache: "no-store" });
+    if (![401, 403, 404].includes(r.status)) return { removed: false };
+  } catch { return { removed: false }; }
+  const { error } = await admin.from("items").delete().eq("id", itemId);
+  if (error) return { removed: false };
+  revalidatePath("/", "layout");
+  return { removed: true };
+}
 
 async function requireUser() {
   const db = await createClient();

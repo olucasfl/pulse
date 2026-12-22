@@ -8,7 +8,7 @@ import { Reader } from "@/components/reader";
 import { nextInQueue } from "@/lib/queue";
 import { anchorBox, DEFAULT_DOCK, DOCK_KEY, nearestAnchor, nextSize, parseDock, stepAnchor, WIDTH, type Dock } from "@/lib/dock";
 import { fmtTime } from "@/lib/view-format";
-import { markOpened, setLike, setProgress, setSaved } from "@/lib/actions";
+import { markOpened, reportUnplayable, setLike, setProgress, setSaved } from "@/lib/actions";
 import type { FeedEntry } from "@/lib/types";
 
 type Mode = "full" | "mini";
@@ -78,6 +78,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [more, setMore] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [pip, setPip] = useState<Window | null>(null);
+  const [playError, setPlayError] = useState<number | null>(null);
   const [pipOk] = useState(() => !!docPip());
   const small = useSmall();
   const queue = useQueue();
@@ -116,6 +117,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setStart(s);
     setResume(s > 0 ? s : null);
     setDesc("");
+    setPlayError(null);
     setMore(false);
     setQueueOpen(false);
     if (!next.mediaUrl) setRateState(1);
@@ -202,6 +204,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       let m: { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number; volume?: number; muted?: boolean; playbackRate?: number } | number };
       try { m = JSON.parse(e.data); } catch { return; }
       const info = typeof m.info === "object" ? m.info : undefined;
+      // O YouTube avisa quando o vídeo não toca: 100 = privado ou removido; 101/150/153 = o dono não deixa embutir.
+      if (m.event === "onError" && typeof m.info === "number") {
+        setPlayError(m.info);
+        setPlaying(false);
+        if (m.info === 100) void reportUnplayable(item.id).catch(() => undefined);
+        return;
+      }
       if (m.event === "infoDelivery" && info) {
         if (info.currentTime != null) tick(info.currentTime, info.duration || cur.current.dur);
         if (info.duration) { cur.current.dur = info.duration; setDur(info.duration); }
@@ -342,6 +351,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setMode("mini");
     } catch { /* o navegador recusou: nada a fazer */ }
   };
+  const errorPanel = item ? (
+    <div role="alert" className="grid size-full place-items-center bg-black p-4 text-center text-white">
+      <div className="max-w-md">
+        <p className="text-base font-bold md:text-lg">Este vídeo não toca aqui</p>
+        <p className="mt-1 text-sm text-white/70">{playError === 100 ? "Ele é privado, é só para membros do canal ou foi removido." : "O dono do vídeo não deixa tocá-lo fora do YouTube."}</p>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-black">Abrir no YouTube</a>
+          {nextItem && <button type="button" onClick={playNext} className="inline-flex min-h-10 items-center rounded-full border border-white/30 px-4 text-sm font-semibold hover:bg-white/10">Pular para o próximo</button>}
+        </div>
+      </div>
+    </div>
+  ) : null;
   const videoFrame = item?.embedId ? (
     <iframe
       ref={frame}
@@ -475,7 +496,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 <div className={`aspect-video overflow-hidden bg-black ${full ? "lg:rounded-2xl lg:shadow-[0_30px_80px_-30px_rgb(0_0_0/.9)] lg:ring-1 lg:ring-white/10" : ""}`}>
                   {pip ? (
                     <div className="grid size-full place-items-center p-4 text-center text-sm text-white/70">Tocando na janela flutuante. Feche-a para o vídeo voltar para cá.</div>
-                  ) : videoFrame}
+                  ) : playError != null ? errorPanel : videoFrame}
                 </div>
               )}
               {isAudio && (
@@ -620,7 +641,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         /* Vídeo: a janela é só o vídeo, sempre em 16:9 (encolhe até o limite do navegador, sem cortar). Controles aparecem ao passar o mouse. */
         <div className="theater group/pip grid h-screen w-screen place-items-center overflow-hidden bg-black text-white">
           <div className="@container relative" style={{ width: "min(100vw, calc(100vh * 16 / 9))", aspectRatio: "16 / 9" }}>
-            <div className="absolute inset-0">{videoFrame}</div>
+            <div className="absolute inset-0">{playError != null ? errorPanel : videoFrame}</div>
             <button type="button" onClick={ctl.toggle} aria-label={playing ? "Pausar" : "Tocar"} className={`absolute inset-0 z-10 cursor-pointer bg-transparent ${playing ? "" : "pointer-events-none"}`} />
             <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/75 to-transparent px-3 pb-6 pt-2 opacity-0 transition-opacity group-hover/pip:opacity-100">
               <p className="line-clamp-1 text-xs font-semibold">{item.title}</p>
