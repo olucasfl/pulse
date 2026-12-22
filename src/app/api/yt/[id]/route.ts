@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
  * A janela flutuante (Document Picture-in-Picture) não tem endereço de origem e o YouTube
  * responde "erro 153" a um iframe sem origem. Carregando esta página (do próprio site) dentro dela,
  * o YouTube recebe uma origem https de verdade. As mensagens de controle e de estado passam por aqui.
+ * Quem manda os comandos é a janela principal (não a janelinha que contém este iframe), então aceitamos qualquer
+ * mensagem da mesma origem, e só dela.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ id: str
   yt.addEventListener("load",function(){yt.contentWindow.postMessage(JSON.stringify({event:"listening",id:1,channel:"widget"}),"*");});
   window.addEventListener("message",function(e){
     if(e.source===yt.contentWindow){ if(window.parent!==window) window.parent.postMessage(e.data,location.origin); }
-    else if(e.source===window.parent&&typeof e.data==="string"){ yt.contentWindow.postMessage(e.data,"*"); }
+    else if(e.origin===location.origin&&typeof e.data==="string"){ yt.contentWindow.postMessage(e.data,"*"); }
   });
 })();
 </script></body></html>`;

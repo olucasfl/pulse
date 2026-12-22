@@ -284,6 +284,22 @@ const step = async (name, fn) => {
     await page.getByRole("button", { name: "Remover o assunto episodio" }).click();
     await page.waitForTimeout(800);
   });
+  await step("janelinha do vídeo: a página intermediária repassa comandos da janela principal", async () => {
+    // YouTube falso: devolve ao pai tudo o que receber. A janela irmã imita o Picture-in-Picture (quem manda o comando é a principal).
+    await ctx.route(/youtube-nocookie\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<script>addEventListener("message",function(e){parent.postMessage(JSON.stringify({echo:e.data}),"*")});</script>ok` }));
+    await page.goto(APP + "/feed");
+    const got = await page.evaluate(async () => {
+      const w = window.open("about:blank", "pip", "width=300,height=200");
+      const f = w.document.createElement("iframe"); f.src = "/api/yt/abcdefghijk?start=5"; w.document.body.append(f);
+      const msgs = []; w.addEventListener("message", (e) => msgs.push(String(e.data)));
+      await new Promise((r) => f.addEventListener("load", r)); await new Promise((r) => setTimeout(r, 400));
+      f.contentWindow.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
+      await new Promise((r) => setTimeout(r, 700)); w.close();
+      return msgs;
+    });
+    await ctx.unroute(/youtube-nocookie\.com\/embed/);
+    if (!got.some((m) => m.includes("playVideo"))) throw new Error("o comando não chegou ao vídeo: " + got.join(" | ").slice(0, 200));
+  });
   await step("menu do perfil: cor do avatar e saída só com confirmação", async () => {
     await page.goto(APP + "/feed");
     await page.getByRole("button", { name: /Menu da conta/ }).click();
