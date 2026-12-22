@@ -486,3 +486,11 @@ article table, .reader-body table { display: block; max-width: 100%; overflow-x:
 @media (max-width: 767px) {
   input, select, textarea, .input { font-size: 16px; }
 }
+
+/* O player (e o fundo dele) ganham grupo próprio na transição de página: sem isso, qualquer atualização de dados
+   (curtir, salvar, "continuar de onde parou") fotografa a tela inteira e mistura com a nova, e o vídeo pisca. */
+[data-vt] { view-transition-name: pulse-player; }
+[data-vt-bg] { view-transition-name: pulse-player-bg; }
+::view-transition-group(pulse-player), ::view-transition-group(pulse-player-bg),
+::view-transition-new(pulse-player), ::view-transition-new(pulse-player-bg) { animation-duration: 0s; }
+::view-transition-old(pulse-player), ::view-transition-old(pulse-player-bg) { display: none; }

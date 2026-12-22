@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, preconnect } from "react-dom";
 import { QueueButton, useQueue } from "@/components/queue";
 import { ActionBar, Art, btn, btnOn, coverOf, CopyLink, D, Description, Ico, pill, Scrubber, SidePanel, SpeedButton, Transport, VolumeControl, type Ctl } from "@/components/player-ui";
 import { Reader } from "@/components/reader";
@@ -78,7 +78,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [more, setMore] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [pip, setPip] = useState<Window | null>(null);
+  preconnect("https://www.youtube-nocookie.com");
+  preconnect("https://i.ytimg.com");
   const [playError, setPlayError] = useState<number | null>(null);
+  // O player do YouTube leva um tempo para subir: até ele avisar que está pronto, mostramos a capa com um indicador.
+  const [ready, setReady] = useState(false);
   const [pipOk] = useState(() => !!docPip());
   const small = useSmall();
   const queue = useQueue();
@@ -118,6 +122,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setResume(s > 0 ? s : null);
     setDesc("");
     setPlayError(null);
+    setReady(false);
     setMore(false);
     setQueueOpen(false);
     if (!next.mediaUrl) setRateState(1);
@@ -196,6 +201,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (cur.current.dur && now - lastSaved.current >= 15_000) { lastSaved.current = now; flush(false); }
   }, [flush]);
 
+  useEffect(() => {
+    if (ready || !item?.embedId) return;
+    const t = setTimeout(() => setReady(true), 7000);
+    return () => clearTimeout(t);
+  }, [ready, item]);
+
   // Vídeo: o player do YouTube avisa posição, estado, volume e velocidade por mensagens (enablejsapi).
   useEffect(() => {
     if (!item?.embedId) return;
@@ -204,6 +215,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       let m: { event?: string; info?: { currentTime?: number; duration?: number; playerState?: number; volume?: number; muted?: boolean; playbackRate?: number } | number };
       try { m = JSON.parse(e.data); } catch { return; }
       const info = typeof m.info === "object" ? m.info : undefined;
+      if (m.event) setReady(true);
       // O YouTube avisa quando o vídeo não toca: 100 = privado ou removido; 101/150/153 = o dono não deixa embutir.
       if (m.event === "onError" && typeof m.info === "number") {
         setPlayError(m.info);
@@ -452,7 +464,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     <PlayerCtx.Provider value={{ open }}>
       {children}
       {item && full && (
-        <div aria-hidden className="fixed inset-0 z-[39] overflow-hidden bg-[#0b0a09]">
+        <div aria-hidden data-vt-bg="" className="fixed inset-0 z-[39] overflow-hidden bg-[#0b0a09]">
           <div className="absolute inset-[-12%] scale-110 opacity-50 blur-3xl saturate-150"><Art item={item} src={art} /></div>
           <div className="absolute inset-0 bg-black/60" />
         </div>
@@ -461,6 +473,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         /* Uma só árvore nos dois modos: o vídeo/áudio continua tocando ao minimizar e ao navegar. */
         <div
           ref={wrap}
+          data-vt=""
           data-a={full ? undefined : dock.anchor}
           style={full ? undefined : ({ "--mw": `${WIDTH[size]}px` } as React.CSSProperties)}
           className={full ? "stage-page theater theater-in fixed inset-0 z-40 overflow-y-auto" : `mini-dock theater ${dragging ? "dragging" : ""} ${pip ? "pip-hidden" : ""}`}
@@ -493,10 +506,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
             <div ref={stage} className={full ? (isVideo ? "sticky top-0 z-10 -mx-4 md:-mx-8 lg:static lg:mx-0 lg:col-start-1" : "lg:col-start-1") : ""}>
               {isVideo && (
-                <div className={`aspect-video overflow-hidden bg-black ${full ? "lg:rounded-2xl lg:shadow-[0_30px_80px_-30px_rgb(0_0_0/.9)] lg:ring-1 lg:ring-white/10" : ""}`}>
+                <div className={`relative aspect-video overflow-hidden bg-black ${full ? "lg:rounded-2xl lg:shadow-[0_30px_80px_-30px_rgb(0_0_0/.9)] lg:ring-1 lg:ring-white/10" : ""}`}>
                   {pip ? (
                     <div className="grid size-full place-items-center p-4 text-center text-sm text-white/70">Tocando na janela flutuante. Feche-a para o vídeo voltar para cá.</div>
-                  ) : playError != null ? errorPanel : videoFrame}
+                  ) : playError != null ? errorPanel : (
+                    <>
+                      {videoFrame}
+                      {!ready && item.embedId && (
+                        <div aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center bg-black">
+                          <div className="absolute inset-0 opacity-40"><Art item={item} src={art} /></div>
+                          <span className="relative size-9 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
               {isAudio && (

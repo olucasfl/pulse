@@ -300,6 +300,30 @@ const step = async (name, fn) => {
     await ctx.unroute(/youtube-nocookie\.com\/embed/);
     if (!got.some((m) => m.includes("playVideo"))) throw new Error("o comando não chegou ao vídeo: " + got.join(" | ").slice(0, 200));
   });
+  await step("vídeo carregando: capa com indicador até o player avisar; e o player fica fora da transição de página", async () => {
+    // YouTube falso que só "acorda" depois de 1,2 s, como o widget real em rede lenta
+    await ctx.route(/youtube-nocookie\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<body style="background:#000"><script>setTimeout(function(){parent.postMessage(JSON.stringify({event:"onReady"}),"*")},1200)</script>` }));
+    await page.goto(APP + "/assistir"); await page.waitForTimeout(1200);
+    await page.evaluate(() => {
+      window.__vt = [];
+      const o = document.startViewTransition.bind(document);
+      document.startViewTransition = (...a) => {
+        const t = o(...a);
+        t.ready.then(() => window.__vt.push(document.getAnimations().map((x) => (x.effect && x.effect.pseudoElement) || "")))
+          .catch(() => undefined);
+        return t;
+      };
+    });
+    await page.locator("button").filter({ hasText: /Vídeo 1/ }).first().click();
+    const spin = page.locator(".stage-page .animate-spin");
+    await spin.waitFor({ timeout: 3000 });
+    await spin.waitFor({ state: "detached", timeout: 5000 });
+    await page.waitForTimeout(800);
+    const seen = await page.evaluate(() => window.__vt.flat());
+    if (seen.length && !seen.some((n) => n.includes("pulse-player"))) throw new Error("o player entrou na foto da transição de página: " + seen.join(", ").slice(0, 200));
+    await ctx.unroute(/youtube-nocookie\.com\/embed/);
+    await page.goto(APP + "/feed");
+  });
   await step("vídeo privado: o player mostra aviso com saída em vez de tela travada", async () => {
     // YouTube falso que responde "erro 100" (privado ou removido), como o widget real faz
     await ctx.route(/youtube-nocookie\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<script>setTimeout(function(){parent.postMessage(JSON.stringify({event:"onError",info:100}),"*")},500)</script>ok` }));
@@ -436,6 +460,8 @@ const step = async (name, fn) => {
     if (!(await mini.locator("img, span[aria-hidden]").count())) throw new Error("mini sem capa nem plano B");
     // pausa pelo mini (o áudio de teste tem 6 s: pausado, não chega ao fim e não sai da fila)
     const paused0 = () => page.evaluate(() => document.querySelector("audio").paused);
+    // durante uma transição de página o navegador desvia o toque para a "foto" da tela: espera ela acabar
+    await page.waitForFunction(() => !document.getAnimations().some((x) => String((x.effect && x.effect.pseudoElement) || "").includes("view-transition")));
     if (!(await paused0())) { await mini.getByRole("button", { name: "Pausar" }).first().click(); await page.waitForTimeout(300); if (!(await paused0())) throw new Error("pausar pelo mini não pausou"); }
     await page.evaluate(() => { document.querySelector("audio").currentTime = 1; });
     await mini.getByRole("button", { name: "Mais controles" }).first().click();
