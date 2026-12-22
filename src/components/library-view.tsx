@@ -82,7 +82,7 @@ export function LibraryView({ saved, history, themes = [], tema = "" }: { saved:
           <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</button>
         </div>
       </div>
-      <div role="group" aria-label="Tipo" className="mt-3 flex gap-2 overflow-x-auto pb-1">
+      <div role="group" aria-label="Tipo" className="mt-3 flex flex-wrap gap-2">
         {KINDS.map((k) => <button key={k.key} type="button" className="chip" aria-current={kind === k.key} onClick={() => setKind(k.key)}>{k.label}</button>)}
       </div>
 

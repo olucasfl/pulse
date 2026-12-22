@@ -62,7 +62,7 @@ export function ThemeBar({ themes, counts, selected, onToggle, onClear, query, o
 }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   const id = useId();
   const q = query.trim();
   const active = selected.length + (q ? 1 : 0);
@@ -71,11 +71,10 @@ export function ThemeBar({ themes, counts, selected, onToggle, onClear, query, o
   const label = (k: string) => themes.find((t) => t.key === k)?.label ?? k;
 
   useEffect(() => {
-    if (!open) return;
-    panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); btn.current?.focus(); } };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const d = panel.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
   }, [open]);
 
   return (
@@ -94,10 +93,15 @@ export function ThemeBar({ themes, counts, selected, onToggle, onClear, query, o
             Filtros
             {active > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-ac px-1.5 font-mono text-[11px] font-bold text-white" aria-label={`${active} ${active === 1 ? "filtro ativo" : "filtros ativos"}`}>{active}</span>}
           </button>
-          {open && (
-            <>
-              <div className="fixed inset-0 z-40 bg-black/40 md:bg-transparent" onClick={() => setOpen(false)} aria-hidden />
-              <div ref={panel} id={id} role="dialog" aria-label="Filtros" tabIndex={-1} className="fixed inset-x-0 bottom-0 z-50 max-h-[78dvh] overflow-y-auto rounded-t-3xl border border-ln bg-bg p-5 shadow-[0_-20px_60px_-20px_rgb(0_0_0/.5)] outline-none md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-[calc(100%+.5rem)] md:w-[32rem] md:max-w-[calc(100vw-8rem)] md:rounded-2xl md:shadow-[0_24px_60px_-24px_rgb(0_0_0/.45)]">
+          <dialog
+            ref={panel}
+            id={id}
+            aria-label="Filtros"
+            onClose={() => { setOpen(false); btn.current?.focus(); }}
+            onClick={(e) => { if (e.target === panel.current) setOpen(false); }}
+            className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-ln bg-bg p-5 text-tx shadow-[0_-20px_60px_-20px_rgb(0_0_0/.5)] outline-none backdrop:bg-black/45 md:inset-x-auto md:inset-y-auto md:m-auto md:mt-[12vh] md:max-h-[76vh] md:w-[34rem] md:rounded-3xl md:shadow-[0_30px_80px_-20px_rgb(0_0_0/.55)]"
+          >
+            <div>
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <h2 className="text-lg font-bold tracking-tight">Filtros <span className="font-mono text-sm font-medium text-mu">{active === 0 ? "nenhum ativo" : `${active} ${active === 1 ? "ativo" : "ativos"}`}</span></h2>
                   <button type="button" onClick={() => { setOpen(false); btn.current?.focus(); }} aria-label="Fechar filtros" className="grid size-9 place-items-center rounded-full text-mu hover:bg-sf2 hover:text-tx"><svg {...ico}><path d="M6 6l12 12M18 6L6 18" /></svg></button>
@@ -124,9 +128,8 @@ export function ThemeBar({ themes, counts, selected, onToggle, onClear, query, o
                   <button type="button" onClick={onClear} disabled={selected.length === 0} className="text-sm font-semibold underline underline-offset-4 disabled:no-underline disabled:opacity-40">Limpar temas</button>
                   <button type="button" onClick={() => { setOpen(false); btn.current?.focus(); }} className="btn-primary">Ver resultados</button>
                 </div>
-              </div>
-            </>
-          )}
+            </div>
+          </dialog>
         </div>
 
         {active > 0 && <button type="button" onClick={onClearAll} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-ac2 underline underline-offset-4">Limpar tudo</button>}

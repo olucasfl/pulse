@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { clearLearned, removeTopic, revokeApiToken, setTelegramDaily, signOut, startTelegramLink, unlinkTelegram } from "@/lib/actions";
+import { clearLearned, removeTopic, revokeApiToken, setTelegramDaily, startTelegramLink, unlinkTelegram } from "@/lib/actions";
 import { revokeOAuthApp } from "@/lib/oauth-actions";
 import { createClient } from "@/lib/supabase/server";
 import { TopicForm } from "@/components/topic-form";
@@ -7,6 +7,7 @@ import { loadTopics, WEIGHT_LABEL } from "@/lib/topics";
 import { loadPrefs, loadProfile } from "@/lib/data";
 import { INTERESTS, VOLUMES, LANGS } from "@/lib/onboarding";
 import Link from "next/link";
+import { SignOutButton } from "@/components/user-menu";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
 import { firstName } from "@/lib/name";
@@ -56,14 +57,14 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
     <main className="mx-auto max-w-5xl pt-2">
       <PageHeader kicker="Sua conta" title={name ? `Olá, ${name}.` : "Olá."} sub={user.is_anonymous ? "Você está entrando sem conta. Crie uma para não perder o que salvou." : user.email} />
 
-      <div className="rise mt-6 flex flex-wrap items-center gap-4 rounded-3xl bg-sf2 p-5" style={{ "--d": 3 } as React.CSSProperties}>
+      <div className="rise mt-6 flex flex-col items-start gap-4 rounded-3xl bg-sf2 p-5 sm:flex-row sm:flex-wrap sm:items-center" style={{ "--d": 3 } as React.CSSProperties}>
         <span aria-hidden className="grid size-14 flex-none place-items-center rounded-full bg-ac text-2xl font-bold text-white">{(name ?? "P").charAt(0)}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 w-full flex-1 sm:w-auto">
           <p className="truncate text-lg font-semibold">{user.is_anonymous ? "Visitante" : user.email}</p>
           <p className="text-sm text-mu">{user.is_anonymous ? "Seus salvos ficam só neste aparelho." : "Seus salvos e gostos acompanham você em qualquer aparelho."}</p>
         </div>
         <Link href="/sources" className={pill}>Gerenciar fontes</Link>
-        {!user.is_anonymous && <form action={signOut}><button className={pill}>Sair</button></form>}
+        {!user.is_anonymous && <SignOutButton />}
         {user.is_anonymous && <div className="w-full"><UpgradeForm /></div>}
       </div>
 

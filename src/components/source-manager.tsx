@@ -74,7 +74,7 @@ export function SourceManager({ sources, scope = "catalog" }: { sources: SourceE
           <label htmlFor="busca" className="sr-only">Buscar fontes</label>
           <input id="busca" type="search" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Buscar por nome, assunto ou site" className="input !rounded-full !px-5" />
         </div>
-        <div role="group" aria-label="Tipo" className="flex gap-2 overflow-x-auto pb-1">
+        <div role="group" aria-label="Tipo" className="flex flex-wrap gap-2">
           {KINDS.map((k) => <button key={k.key} onClick={() => { setKind(k.key); setLimit(PAGE); }} {...chip(kind === k.key)}>{k.label}</button>)}
         </div>
         <details className="group rounded-2xl border border-ln bg-sf open:pb-4">

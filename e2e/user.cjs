@@ -681,7 +681,8 @@ const step = async (name, fn) => {
   });
   await step("sair e entrar de novo", async () => {
     await page.goto(APP + "/account");
-    await page.getByRole("button", { name: /sair/i }).first().click();
+    await page.getByRole("button", { name: "Sair", exact: true }).first().click();
+    await page.getByRole("dialog", { name: "Sair do Pulse?" }).getByRole("button", { name: "Sair", exact: true }).click();
     await page.waitForURL(/login/);
     await page.getByLabel("E-mail").fill(email);
     await page.getByLabel("Senha", { exact: true }).fill("senha-forte-123");

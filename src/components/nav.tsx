@@ -69,7 +69,7 @@ export function Nav({ name }: { name: string }) {
       {/* Topo fixo, vidro: no PC mostra onde você está; no celular, a marca e a conta */}
       <header className="topbar glass-2 border-x-0 border-t-0 md:pl-[5.5rem]">
         <div className="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4 md:h-16 md:px-8">
-          <Link href="/" onClick={go("/")} className="flex-none text-tx" aria-label="Pulse, início"><Logo className="text-xl" /></Link>
+          <Link href="/" onClick={go("/")} className="inline-flex min-h-11 flex-none items-center text-tx" aria-label="Pulse, início"><Logo className="text-xl" /></Link>
           <span aria-hidden className="hidden h-5 w-px bg-ln md:block" />
           <div className="hidden min-w-0 items-center gap-3 md:flex" aria-hidden>
             <p className="truncate font-semibold tracking-tight">{here}</p>
@@ -80,7 +80,7 @@ export function Nav({ name }: { name: string }) {
       </header>
 
       {/* Celular: barra inferior em vidro */}
-      <nav aria-label="Navegação principal" className="glass-2 !bg-[color-mix(in_oklab,var(--bg)_94%,transparent)] fixed inset-x-3 bottom-3 z-30 flex rounded-[1.7rem] p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
+      <nav aria-label="Navegação principal" className="glass-2 !bg-[color-mix(in_oklab,var(--bg)_94%,transparent)] fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-30 flex rounded-[1.7rem] p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/.5)] md:hidden">
         {ITEMS.filter((i) => i.mobile).map((i) => (
           <Link key={i.href} href={i.href} onClick={go(i.href)} aria-current={active(i.href) ? "page" : undefined}
             className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.3rem] text-[11px] transition-[background,color] duration-300 ${active(i.href) ? "bg-tx font-semibold text-bg" : "text-mu"}`}>

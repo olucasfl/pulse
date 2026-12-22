@@ -8,6 +8,41 @@ import { clearOfflineData } from "@/lib/offline";
 
 const ico = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
+/** Confirmação de saída: só sai quem confirma. Usada no menu do perfil e na Conta. */
+export function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dlg = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const d = dlg.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={dlg} onClose={onClose} onClick={(e) => { if (e.target === dlg.current) onClose(); }} aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-ln bg-bg p-0 text-tx shadow-[0_30px_80px_-20px_rgb(0_0_0/.55)] backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+      <form action={signOut} onSubmit={() => void clearOfflineData()} className="p-6">
+        <h2 id={`${id}-t`} className="text-xl font-bold tracking-tight">Sair do Pulse?</h2>
+        <p id={`${id}-d`} className="mt-2 text-sm text-mu">Você vai precisar entrar de novo. Os conteúdos guardados para uso sem internet neste aparelho serão apagados. Seus salvos, curtidas e fila continuam na sua conta.</p>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" autoFocus onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-full border border-ln px-5 text-sm font-semibold hover:bg-sf2">Cancelar</button>
+          <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#B42A12] px-5 text-sm font-bold text-white hover:bg-[#9A230F]">Sair</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Botão "Sair" (vermelho) que abre a confirmação. */
+export function SignOutButton({ className = "" }: { className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`inline-flex min-h-11 items-center justify-center rounded-full border border-[#B42A12]/40 px-5 text-sm font-semibold text-[#B42A12] transition-colors hover:bg-[#B42A12] hover:text-white dark:text-[#FF7B62] ${className}`}>Sair</button>
+      <SignOutDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
 /** Menu do perfil no topo: conta, cor do avatar e "Sair" (vermelho, com confirmação). */
 export function UserMenu({ name, onNavigate }: { name: string; onNavigate?: (href: string) => () => void }) {
   const [open, setOpen] = useState(false);
@@ -15,7 +50,6 @@ export function UserMenu({ name, onNavigate }: { name: string; onNavigate?: (hre
   const { key, set } = useAvatarColor();
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const dlg = useRef<HTMLDialogElement>(null);
   const id = useId();
   const initial = (name.trim().charAt(0) || "P").toUpperCase();
 
@@ -28,12 +62,6 @@ export function UserMenu({ name, onNavigate }: { name: string; onNavigate?: (hre
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
   }, [open]);
 
-  useEffect(() => {
-    const d = dlg.current;
-    if (!d) return;
-    if (confirm && !d.open) d.showModal();
-    if (!confirm && d.open) d.close();
-  }, [confirm]);
 
   return (
     <div className="relative">
@@ -69,16 +97,7 @@ export function UserMenu({ name, onNavigate }: { name: string; onNavigate?: (hre
         </div>
       )}
 
-      <dialog ref={dlg} onClose={() => { setConfirm(false); btn.current?.focus(); }} onClick={(e) => { if (e.target === dlg.current) setConfirm(false); }} aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-3xl border border-ln bg-bg p-0 text-tx shadow-[0_30px_80px_-20px_rgb(0_0_0/.55)] backdrop:bg-black/50 backdrop:backdrop-blur-sm">
-        <form action={signOut} onSubmit={() => void clearOfflineData()} className="p-6">
-          <h2 id={`${id}-t`} className="text-xl font-bold tracking-tight">Sair do Pulse?</h2>
-          <p id={`${id}-d`} className="mt-2 text-sm text-mu">Você vai precisar entrar de novo. Os conteúdos guardados para uso sem internet neste aparelho serão apagados. Seus salvos, curtidas e fila continuam na sua conta.</p>
-          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" autoFocus onClick={() => setConfirm(false)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-ln px-5 text-sm font-semibold hover:bg-sf2">Cancelar</button>
-            <button type="submit" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#B42A12] px-5 text-sm font-bold text-white hover:bg-[#9A230F]">Sair</button>
-          </div>
-        </form>
-      </dialog>
+      <SignOutDialog open={confirm} onClose={() => { setConfirm(false); btn.current?.focus(); }} />
     </div>
   );
 }

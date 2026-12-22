@@ -29,7 +29,7 @@ export function ItemActions({ id, liked, saved, url, compact = false, className 
   };
 
   const queued = useQueue().has(id);
-  const sz = compact ? "size-9 rounded-lg" : "size-11";
+  const sz = compact ? "size-11 rounded-xl md:size-9 md:rounded-lg" : "size-11";
   return (
     <div className={`${compact ? "mt-2 gap-1.5" : "mt-3 gap-2"} flex ${className}`}>
       <button type="button" onClick={() => like(1)} aria-label="Gostei" aria-pressed={state.liked === 1} className={`${base} ${sz} ${state.liked === 1 ? on : ""}`}><svg width="18" height="18" viewBox="0 0 24 24" fill={state.liked === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 2 2v4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7" /></svg></button>

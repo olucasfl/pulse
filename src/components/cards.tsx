@@ -21,7 +21,7 @@ export function Tile({ item, className = "", priority = false, actions = true }:
         <Cover item={item} priority={priority} />
         <span className="veil" aria-hidden />
         <span className={`tag k-${item.kind} absolute left-3 top-3`}>{KIND_LABEL[item.kind]}</span>
-        {d && <span className="glass-2 absolute bottom-3 right-3 rounded-full px-2.5 py-1 font-mono text-[10px] text-tx">{d}</span>}
+        {d && <span className="glass-2 absolute bottom-3 right-3 rounded-full px-2.5 py-1 font-mono text-[11px] text-tx">{d}</span>}
         {isMedia(item) && <Play />}
         {item.progressPct > 0 && item.progressPct < 100 && <span className="bar" aria-hidden><i style={{ width: `${item.progressPct}%` }} /></span>}
         <span className="sr-only">Abrir {item.title}</span>
